@@ -3,8 +3,8 @@
 # dated tag (YYYYMMDD, upstream rebuilds weekly) kept for humans. Bump both with `just brew-bump [tag]`, which resolves the
 # digest, verifies it with cosign against keys/ublue-os-brew-cosign.pub and writes both lines; CI checks the format
 # on every build and the signature whenever the pin changed. The pinned reference is logged by the build.
-ARG BREW_TAG=20261115
-ARG BREW_DIGEST=sha256:9e0492dbc471258657564c94dae18b58dd96ddb998a06f2b15e8209efb48042b
+ARG BREW_TAG=20261122
+ARG BREW_DIGEST=sha256:9c51c948d48de69b0fadfb3d97dc1a7eaa91a4e5a2af7b2b6626fdd8fca362b1
 ARG BREW_IMAGE=ghcr.io/ublue-os/brew:${BREW_TAG}@${BREW_DIGEST}
 # Prebuilt binaries, as files only: ghcr.io/redcodeworks/octarine-bins is a FROM scratch image built and signed (with its OWN key,
 # keys/octarine-bins.pub) by the octarine-bins repository: the sched_ext schedulers scx_* (GPL-2.0), libextest.so for Steam Input on
@@ -12,8 +12,8 @@ ARG BREW_IMAGE=ghcr.io/ublue-os/brew:${BREW_TAG}@${BREW_DIGEST}
 # (the weekly bump-pins.yml or `just bins-bump [tag]`, which resolve the digest and verify it with cosign before writing it); CI
 # verifies the pinned digest on every build, logs it and records it in an image label. BINS_TAG (the image's `<date>-<sha>` version) is only for humans. build.sh installs the files under /usr
 # (the package lists of the images are text files in this repository, packages/<kind>, installed by build_files/install-packages.sh).
-ARG BINS_TAG=20261117-f1507cc
-ARG BINS_DIGEST=sha256:7f762f58d7773656e51c4cf28d9fe2bf63e1b7dc9c5e03dd70c799c1dc8ebfe9
+ARG BINS_TAG=20261118-1516ef7
+ARG BINS_DIGEST=sha256:2013643ae88f20d86c4599f955f4f978025519124e6217e14acc367bff032994
 ARG BINS_IMAGE=ghcr.io/redcodeworks/octarine-bins:${BINS_TAG}@${BINS_DIGEST}
 # Base image selection (see the base image comment below); declared here, before the first FROM
 ARG BASE_IMAGE=ghcr.io/ublue-os/silverblue-main
