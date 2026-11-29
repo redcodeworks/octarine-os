@@ -35,3 +35,7 @@ skip any step:
 - `ujust datastore-box-create` (dx image only): optional, the newer alternative: the same four services as units inside one distrobox (`ujust datastore-box setup`, then `start`). Pick one of the two; they use the same ports. Moving from the container recipes to the box is a manual cutover, see "Datastore box" in `docs/image-variants.md`.
 
 `ujust --list` shows every recipe.
+
+## Device access
+
+`/usr/lib/udev/rules.d/70-octarine-devices.rules` gives the logged-in user access to four USB devices the owner uses (Stream Deck Plus, Logitech Lightspeed receiver, G502 X, Scarlett Solo 4th Gen); delete the file from the image sources to undo it.
