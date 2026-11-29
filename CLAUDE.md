@@ -1750,7 +1750,7 @@ Defined in `system_files/usr/share/ublue-os/just/60-custom.just`; tests in `test
 
 ## Boot menu: version, kernel and five deployments (2026-11-23)
 
-- PRETTY_NAME is `octarineOS <IMAGE_VERSION> (kernel <kernel-core version>)`, written next to IMAGE_VERSION in `21-image-identity.sh` and in
+- PRETTY_NAME is `octarineOS (Version: <IMAGE_VERSION>, kernel <kernel-core version>)`, Bluefin's format (`<name> (Version: <version>)`, its `00-image-info.sh`) plus our kernel; Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
   `variants/{dx,gx,nvidia}/*.sh` (each variant has its own IMAGE_VERSION, so each rewrites it; keep the four lines identical). ostree builds the BLS title
   from PRETTY_NAME at deploy time, so GRUB shows version and kernel. The same string appears in GNOME About, the console login banner,
   systemd's boot messages, `hostnamectl` and fastfetch's OS line. The smoke scripts check its format; the version part stays channel-neutral
