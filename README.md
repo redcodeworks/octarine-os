@@ -53,6 +53,9 @@ Added by this image:
 - `gcc`, `g++`, `make` and the `binutils` linker (`ld`, `ar`, `as`) are installed, enough to compile and link small programs
 - Clang, CMake, Ninja, Meson, gdb and the `-devel` libraries are not in the default image; the dx variant adds them (see Variants)
 
+**Windows compatibility**
+- A native host `wine` (with Wine Mono) is installed, mainly for tools such as OpenDeck that run Windows plugins; it adds about 2 GiB to the image, and removing the `wine` line from `packages/default/required-fedora.txt` in your fork undoes it
+
 **Homebrew**
 - Installed on first boot; formulae update automatically, upgrades are manual
 
