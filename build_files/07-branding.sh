@@ -6,6 +6,7 @@ echo "::group:: ===$(basename "$0")==="
 
 set -eoux pipefail
 
+# Early value only: 21-image-identity.sh overwrites PRETTY_NAME with the version and kernel after dracut.
 # Name shown by the OS (GRUB, login screen, About). Only PRETTY_NAME changes: ID, NAME and
 # VERSION_ID stay as they are, because update tooling and third-party software read them.
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="octarineOS"/' /usr/lib/os-release
