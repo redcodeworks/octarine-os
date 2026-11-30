@@ -3,8 +3,8 @@
 # dated tag (YYYYMMDD, upstream rebuilds weekly) kept for humans. Bump both with `just brew-bump [tag]`, which resolves the
 # digest, verifies it with cosign against keys/ublue-os-brew-cosign.pub and writes both lines; CI checks the format
 # on every build and the signature whenever the pin changed. The pinned reference is logged by the build.
-ARG BREW_TAG=20261122
-ARG BREW_DIGEST=sha256:9c51c948d48de69b0fadfb3d97dc1a7eaa91a4e5a2af7b2b6626fdd8fca362b1
+ARG BREW_TAG=20261129
+ARG BREW_DIGEST=sha256:5f432f48d8638406765feffbbb2f2f1e20c22a3e9e6d718605f40e67af18545c
 ARG BREW_IMAGE=ghcr.io/ublue-os/brew:${BREW_TAG}@${BREW_DIGEST}
 # Prebuilt binaries, as files only: ghcr.io/redcodeworks/octarine-bins is a FROM scratch image built and signed (with its OWN key,
 # keys/octarine-bins.pub) by the octarine-bins repository: the sched_ext schedulers scx_* (GPL-2.0), libextest.so for Steam Input on
