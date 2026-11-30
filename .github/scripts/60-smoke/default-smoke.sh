@@ -54,7 +54,7 @@ check "enabled (global) podman.socket" "systemctl --global is-enabled podman.soc
 
 # REQUIRED packages (required-fedora.txt of the pinned octarine-bins image, one strict dnf5 transaction): a missing one fails the build. This list repeats that file by hand (the lists
 # are not in this image); the vendor check below is the OS's own policy and stays here
-CRITICAL="mutter pipewire wireplumber gdm ptyxis systemd pam-u2f snapper fuse-libs tailscale gnome-shell-extension-user-theme borgbackup steam-devices zsh jq skopeo solaar-udev gcc gcc-c++ make binutils"
+CRITICAL="mutter pipewire wireplumber gdm ptyxis systemd pam-u2f snapper fuse-libs tailscale gnome-shell-extension-user-theme borgbackup steam-devices zsh jq skopeo solaar-udev gcc gcc-c++ make binutils wine-core wine-mono"
 for p in $CRITICAL; do
 	check "package $p" "rpm -q $p"
 	# standing policy: required packages come from Fedora itself (outside repos only in optional lists)
@@ -105,6 +105,7 @@ check "kernel-devel is not installed (05-override-install.sh)" "! rpm -q kernel-
 for p in fwupd flatpak gnome-shell; do check "package $p still installed" "rpm -q $p"; done
 check "Bazaar in the preinstall list" "grep -qF \"[Flatpak Preinstall io.github.kolunmi.Bazaar]\" /usr/share/flatpak/preinstall.d/tools.preinstall"
 check "image version format" "grep -qE '^IMAGE_VERSION=\"[0-9]{8}-[0-9a-f]{7,}\"\$' /etc/os-release"
+check "pretty name has version and kernel" "grep -qE '^PRETTY_NAME=\"octarineOS \(Version: [0-9]{8}-[0-9a-f]{7,}, kernel [^)]+\)\"\$' /etc/os-release"
 
 check "signature policy parses" "python3 -m json.tool /etc/containers/policy.json"
 check "signature policy covers this image" "grep -q $REF /etc/containers/policy.json"

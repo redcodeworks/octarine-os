@@ -26,6 +26,11 @@ gnome-shell-extension-user-theme
 steam-devices
 solaar-udev
 
+# --- Windows compatibility ---
+# wine: a native host Wine for OpenDeck's Windows plugins (the OpenDeck Flatpak calls the host Wine; the Wine Flatpak is unsupported by OpenDeck). It also pulls wine-mono.
+# About 2 GiB installed (wine-core 1.4 GiB, wine-mono 311 MiB, a GM soundfont 142 MiB); Fedora 45's Wine is 64-bit only. Undo: remove this line.
+wine
+
 # --- Compilers and linker ---
 gcc
 gcc-c++

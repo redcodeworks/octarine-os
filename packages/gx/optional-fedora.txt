@@ -23,7 +23,6 @@ protontricks
 winetricks
 
 # --- Not installed, off by default ---
-# wine
 # lutris
 # goverlay
 # obs-studio-plugin-vkcapture   (pulls in obs-studio)
