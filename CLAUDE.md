@@ -1066,8 +1066,8 @@ Shipped to everyone who uses the image as-is (moved here from the README's forme
   `IMAGE_VERSION` (the workflows append it to the label lines): required, no `testing`/`latest`. The format is checked by the smoke scripts (the test files `image_version.py`, `dx-image.sh` and `nvidia-variant.sh` were deleted on 2026-11-16).
 - fastfetch: OUR build does not install it and must not (owner's rule; a Homebrew install is the owner's way); only a default configuration ships. On the owner's machine `/usr/bin/fastfetch` exists anyway (fastfetch-2.68.1-1.fc45, not layered): it is not in `build.sh`, the dx lists or the `packages.json` of ublue-os/main, so it comes with the upstream Fedora Silverblue set that the base image carries (to confirm with `rpm -qf /usr/bin/fastfetch`: open item for the hub); the motd script works with and without it. Default configuration:
   `system_files/etc/xdg/fastfetch/config.jsonc` (a plain file; fastfetch reads `~/.config/fastfetch/` first, then `/etc/xdg/fastfetch/`,
-  so the user's own file wins). Its `Image` line prints `IMAGE_ID IMAGE_VERSION`, falls back to the booted rpm-ostree deployment where
-  they are missing, and `n/a` elsewhere. Check: `default-smoke.sh` parses it in the built image (strips the `//` lines, then `jq`); the separate test file was removed (it could not catch a wrong command). Never add fastfetch to
+  so the user's own file wins). Its `Image` line prints `IMAGE_ID` only (the OS line carries the version), falls back to the booted image reference with the registry path stripped (`octarine-os-dx:latest`) where
+  it is missing, and `n/a` elsewhere. Check: `default-smoke.sh` parses it in the built image (strips the `//` lines, then `jq`); the separate test file was removed (it could not catch a wrong command). Never add fastfetch to
   `build.sh` or a Brewfile.
 
 ## The motd: one script, one switch for every shell
@@ -1754,11 +1754,11 @@ Defined in `system_files/usr/share/ublue-os/just/60-custom.just`; tests in `test
   in every copy of a public image) and a copy of `/sysroot/ostree/repo/objects`; neither is created by this
   repo's Containerfile or `build.sh`. Findings are with the hub for follow-up.
 
-## Boot menu: version, kernel and five deployments (2026-11-23)
+## Boot menu: version and five deployments (2026-11-23)
 
-- PRETTY_NAME is `octarineOS (v:<IMAGE_VERSION>, k:<kernel-core version>)` (abbreviated 2026-12-01, Kevin; Bluefin writes `<name> (Version: <version>)` in its `00-image-info.sh`, we add the kernel and shorten the labels, one colon and no space between the letter and its value); Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
+- PRETTY_NAME is `octarineOS (Version: <IMAGE_VERSION>)` (Bluefin's own wording from its `00-image-info.sh`, without the kernel: Kevin, 2026-12-01, replacing the short `v:`/`k:` form with the kernel from #339); Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
   `variants/{dx,gx,nvidia}/*.sh` (each variant has its own IMAGE_VERSION, so each rewrites it; keep the four lines identical). ostree builds the BLS title
-  from PRETTY_NAME at deploy time, so GRUB shows version and kernel. The same string appears in GNOME About, the console login banner,
+  from PRETTY_NAME at deploy time, so GRUB shows the version. The same string appears in GNOME About, the console login banner,
   systemd's boot messages, `hostnamectl` and fastfetch's OS line. The smoke scripts check its format; the version part stays channel-neutral
   (`check_version_neutral.py` reads keys that contain `version`, not PRETTY_NAME).
 - Retention: ostree has no "keep N"; it keeps booted, rollback, staged and pinned deployments. `octarine-keep-deployments.service` (enabled in
