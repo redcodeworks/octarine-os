@@ -3,7 +3,7 @@
 # octarineOS
 
 A personal [bootc](https://github.com/bootc-dev/bootc) image: Fedora Silverblue on top of Universal Blue's
-`silverblue-main`, with the niri compositor and Noctalia shell, Cockpit, backup tools and a set of
+`silverblue-main`, with the niri compositor and Noctalia shell (installed and selectable at login next to GNOME), Cockpit, backup tools and a set of
 hardening and tuning defaults. It is built daily and signed. It makes one desktop reproducible and is shared in case
 parts of it are useful to you. It is one person's configuration with no promises: read what it changes before you run it.
 The wider desktop setup is in [`CONFIG-GUIDE.md`](docs/CONFIG-GUIDE.md); the rest of the documentation is indexed in [`docs/README.md`](docs/README.md).
@@ -32,43 +32,41 @@ multimedia codecs, security-key support, `ujust` and its recipes, and automatic 
 Added by this image:
 
 **Desktop and apps**
-- niri compositor and Noctalia shell (optional)
-- zsh installed (opt-in as your login shell, see `ujust user-setup`)
+- niri compositor and Noctalia shell: a second desktop session at login; `ujust niri-setup` configures it
+- zsh: an alternative login shell (`ujust user-setup`)
 - Backup tools: snapper, btrfs-assistant, borgbackup, restic, rclone
-- Virtual disk tools: libguestfs and virt-v2v (running virtual machines is in the dx image, see Variants)
-- Cockpit and its host modules (off by default)
-- PCP metrics
-- Tailscale and `usbip` (off by default)
-- Podman extras: podman-compose, podman-tui, podman-docker, kind; rootless Podman socket on for every user
+- Virtual disk tools: libguestfs and virt-v2v
+- Cockpit and its host modules: web-based system administration
+- PCP: performance metrics history
+- Tailscale and `usbip`: VPN and USB over the network
+- Podman extras: podman-compose, podman-tui, podman-docker, kind; rootless Podman socket
 - steam-devices, GSConnect, GameMode config, a Proton environment snippet
-- The udev rules of Solaar (`solaar-udev`), so Logitech receivers and devices work with the Solaar Flatpak if you install it yourself (Flathub `io.github.pwr_solaar.solaar`, community-packaged and unverified, with no autostart: add your own autostart entry if you want it at login); the Solaar application itself is not in the image
-- Prebuilt sched_ext schedulers (`scx_*`, off until you pick one with `ujust scheduler`) and the extest libraries for Steam Input on Wayland
-- Flatpak apps preinstalled: GNOME apps, Firefox, Thunderbird, GNOME Boxes, Vorta, Flatseal, Bazaar
+- Solaar udev rules: Logitech receivers and devices work with the Solaar Flatpak
+- Prebuilt sched_ext schedulers (`ujust scheduler`) and the extest libraries for Steam Input on Wayland
+- Preinstalled Flatpak apps: GNOME apps, Firefox, Thunderbird, GNOME Boxes, Vorta, Flatseal, Bazaar
 
 **Removed from the base**
-- gnome-software (Bazaar is the software center; firmware updates still work)
+- gnome-software (Bazaar is the software center)
 - The Firefox RPM (the Flatpak replaces it) and `toolbox` (distrobox replaces it)
 
 **Compilers and build tools**
-- `gcc`, `g++`, `make` and the `binutils` linker (`ld`, `ar`, `as`) are installed, enough to compile and link small programs
-- Clang, CMake, Ninja, Meson, gdb and the `-devel` libraries are not in the default image; the dx variant adds them (see Variants)
+- `gcc`, `g++`, `make` and the `binutils` linker: compile and link small programs
 
 **Windows compatibility**
-- A native host `wine` (with Wine Mono) is installed, mainly for tools such as OpenDeck that run Windows plugins; it adds about 2 GiB to the image, and removing the `wine` line from `packages/default/required-fedora.txt` in your fork undoes it
+- Wine with Wine Mono: runs Windows software
 
 **Homebrew**
-- Installed on first boot; formulae update automatically, upgrades are manual
+- Installed on first boot: command-line tools from Homebrew
 
 **Distrobox**
-- `ujust toolbox` creates and manages distrobox containers from definitions the image ships (`dev-toolbox`, `gaming`)
-- Other recipes set up the owner's own configuration in your home directory (see Recipes)
+- `ujust toolbox`: creates and manages the shipped distrobox containers (`dev-toolbox`, `gaming`)
 
 **Hardening and defaults**
-- sshd (off by default): no root login, no X11 or TCP forwarding; password and keyboard-interactive logins are not turned off
+- sshd hardening: no root login, no X11 or TCP forwarding
 - Kernel and network tuning: ptrace scope, restricted kernel pointers, SysRq, BBR, a higher `vm.max_map_count`, zram swap tuning
 - Firewall zone with named services (Sunshine, Steam streaming, GSConnect, Tailscale)
-- Security-key (YubiKey) touch for sudo and polkit (the password still works without a key); 30-minute sudo timeout
-- Images are signed, and the Universal Blue base image is checked against its signing key before every build (the build stops if it does not verify); after the second switch (Install, step 3) the system refuses unsigned updates
+- Security-key (YubiKey) touch for sudo and polkit; 30-minute sudo timeout
+- Signed images: the build verifies the base image, and updates are signature-checked after the second switch (Install, step 3)
 
 ## Variants
 
@@ -123,7 +121,7 @@ In a terminal, some status lines (errors, warnings, successes, things you must d
 | `ujust flatpak-preinstall` | Installs the Flatpak apps the image lists |
 | `ujust user-setup` | Checklist for a new user: groups, login shell (zsh is opt-in), Flatpak access, fonts, a fish terminal profile, GNOME search providers |
 | `ujust gaming-setup` | Checklist for gaming: Steam (Flatpak), ProtonUp-Qt, Lutris, gamescope, MangoHud, Proton-GE, extest, launchers and GameMode tuning; on the gx image Steam and the layers are already installed and those steps are skipped |
-| `ujust niri-setup` | Sets up the niri session in your home directory: config files, portal file and Noctalia polkit agent |
+| `ujust niri-setup` | The niri session itself ships in the image; this writes the niri config, the portal file and the Noctalia polkit agent into your home directory |
 | `ujust toolbox [<name>]` | Lists, creates and manages distrobox containers |
 | `ujust switch-image [image] [channel]` | Switches to another published image (default, dx, gx, nvidia, nvidia-dx, nvidia-gx, dx-gx or its alias fx) or channel (latest, testing); `--list` shows what exists |
 | `ujust toggle-updates [enable\|disable\|status]` | Checklist of the automatic updates: image, Flatpak, distrobox and Homebrew |
