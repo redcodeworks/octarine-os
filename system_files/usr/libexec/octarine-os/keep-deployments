@@ -1,17 +1,18 @@
 #!/usr/bin/bash
-# Run at each boot by octarine-keep-deployments.service: keep the NEWEST deployment of each of the last five distinct kernels as boot menu
-# entries, so the menu always offers different kernels to roll back to; the LATEST kernel keeps its newest TWO deployments (a userspace
-# regression within it still has a rollback), so the menu holds at most six entries.
+# Run at each boot by octarine-keep-deployments.service: keep the newest THREE deployments of the latest kernel and the newest ONE of each of
+# the two kernels before it as boot menu entries (at most five), so the menu always offers different kernels to roll back to and a
+# userspace regression within the latest kernel still has rollbacks.
 # ostree only keeps the booted, the rollback, the staged and the PINNED deployments and removes the rest at the next deploy, and it has no
 # "keep N" setting. So: walk the deployments newest first (the order of `rpm-ostree status --json`, the same as `ostree admin status`);
-# the first deployment of a kernel stays (the first kernel seen, the latest one, also keeps a second), a later one with a kernel already
-# covered is unpinned, and so is every deployment of a kernel after the fifth. The booted deployment is pinned and never unpinned, whatever its kernel. A deployment whose kernel cannot be read
-# counts as its own kernel (never unpinned). Every pin is managed here: a hand pin is released like any other.
+# the kernel of the first one is the latest kernel; every deployment past those limits is unpinned. The booted deployment is pinned and
+# never unpinned, whatever its kernel. A deployment whose kernel cannot be read is kept and counts against no limit. Every pin is
+# managed here: a hand pin is released like any other.
 # Undo: `systemctl disable octarine-keep-deployments.service`, and `sudo ostree admin pin --unpin <n>` for the entries you no longer want.
 
 set -eoux pipefail
 
-KEEP="${KEEP_DEPLOYMENTS:-5}" # the override is for tests
+LATEST_KEEP="${LATEST_KEEP:-3}" # deployments kept of the latest kernel (the overrides are for tests)
+OLDER_KERNELS="${OLDER_KERNELS:-2}" # older kernels that keep their newest deployment
 
 # One line per deployment, newest first: "booted pinned kernel" (the position is the index `ostree admin pin` takes; the staged
 # deployment, when there is one, is index 0). The kernel is the ostree.linux annotation of the image manifest, "-" when missing.
@@ -19,28 +20,30 @@ rpm-ostree status --json | jq -r '.deployments[] | [
 	.booted, (.pinned // false),
 	((.["base-commit-meta"]["ostree.manifest"] // "{}" | fromjson | .annotations["ostree.linux"]) // "-")
 ] | @tsv' | {
-	declare -A have # deployments kept per kernel
-	n=0
-	kernels=0
+	declare -A have # deployments seen per kernel
+	index=0
+	older=0
 	latest=
 	while read -r booted pinned kernel; do
-		index=$((n++))
+		keep=false
 		if [[ "${kernel}" == - ]]; then
-			kernel="unknown-${index}"
+			keep=true
+		else
+			[[ -n "${latest}" ]] || latest="${kernel}"
+			have[${kernel}]=$((${have[${kernel}]:-0} + 1))
+			if [[ "${kernel}" == "${latest}" ]]; then
+				[[ "${have[${kernel}]}" -le "${LATEST_KEEP}" ]] && keep=true
+			elif [[ "${have[${kernel}]}" == 1 && "${older}" -lt "${OLDER_KERNELS}" ]]; then
+				older=$((older + 1))
+				keep=true
+			fi
 		fi
-		if [[ "${index}" == 0 ]]; then
-			latest="${kernel}"
-		fi
-		if [[ -z "${have[${kernel}]:-}" && "${kernels}" -lt "${KEEP}" ]]; then
-			have[${kernel}]=1
-			kernels=$((kernels + 1))
-		elif [[ "${kernel}" == "${latest}" && "${have[${kernel}]:-}" == 1 ]]; then
-			have[${kernel}]=2
-		elif [[ "${booted}" != true && "${pinned}" == true ]]; then
+		if [[ "${keep}" == false && "${booted}" != true && "${pinned}" == true ]]; then
 			ostree admin pin --unpin "${index}"
 		fi
 		if [[ "${booted}" == true && "${pinned}" != true ]]; then
 			ostree admin pin "${index}"
 		fi
+		index=$((index + 1))
 	done
 }

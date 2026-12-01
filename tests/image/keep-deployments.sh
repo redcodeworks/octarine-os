@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for keep-deployments (the newest deployment of each of the last five kernels): which deployments get pinned or unpinned for a given
+# Tests for keep-deployments (the newest three of the latest kernel, the newest one of each of the two kernels before it): which deployments get pinned or unpinned for a given
 # `rpm-ostree status --json`, with fake `rpm-ostree` and `ostree`.
 # Needs: bash, jq.
 # Run: tests/image/keep-deployments.sh
@@ -39,12 +39,12 @@ entry() {
 		'{booted: $b, pinned: $p, "base-commit-meta": {"ostree.manifest": $m}}'
 }
 
-# run <name> <expected calls, one per line> <KEEP>: the deployments, newest first, come on stdin, one JSON object per line
+# run <name> <expected calls, one per line> <LATEST_KEEP> <OLDER_KERNELS>: the deployments, newest first, come on stdin, one JSON object per line
 run() {
 	rm -f "$root/calls"
 	touch "$root/calls"
 	jq -s '{deployments: .}' >"$root/fixture"
-	FIXTURE="$root/fixture" CALLS="$root/calls" KEEP_DEPLOYMENTS="${3:-5}" PATH="$root/bin:$PATH" bash "$script" >"$root/out" 2>&1
+	FIXTURE="$root/fixture" CALLS="$root/calls" LATEST_KEEP="${3:-3}" OLDER_KERNELS="${4:-2}" PATH="$root/bin:$PATH" bash "$script" >"$root/out" 2>&1
 	local rc=$?
 	if [[ $rc == 0 && "$(cat "$root/calls")" == "$2" ]]; then
 		pass=$((pass + 1))
@@ -56,15 +56,17 @@ run() {
 	fi
 }
 
-run "all different kernels are kept" "" < <(
-	entry 1 1 k5
-	entry 0 1 k4
-	entry 0 1 k3
-)
-run "two on the newest kernel are kept, a third is unpinned" "unpin 2" < <(
+run "three on the newest kernel are kept, a fourth is unpinned" "unpin 3" < <(
 	entry 1 1 k2
 	entry 0 1 k2
 	entry 0 1 k2
+	entry 0 1 k2
+)
+run "two older kernels keep one each, a third older kernel is unpinned" "unpin 3" < <(
+	entry 1 1 k3
+	entry 0 1 k2
+	entry 0 1 k1
+	entry 0 1 k0
 )
 run "two on an older kernel: the older of them is unpinned" "unpin 3" < <(
 	entry 1 1 k2
@@ -72,15 +74,15 @@ run "two on an older kernel: the older of them is unpinned" "unpin 3" < <(
 	entry 0 1 k1
 	entry 0 1 k1
 )
-run "the newest kernel with only one deployment" "" < <(
+run "fewer deployments than the limits change nothing" "" < <(
 	entry 1 1 k2
 	entry 0 1 k1
 )
-run "the six-entry total: two of the newest kernel, one each of four more" $'unpin 2\nunpin 4\nunpin 6\nunpin 9' < <(
+run "the five-entry total" $'unpin 3\nunpin 6\nunpin 7\nunpin 8\nunpin 9' < <(
 	entry 1 1 k5
 	entry 0 1 k5
 	entry 0 1 k5
-	entry 0 1 k4
+	entry 0 1 k5
 	entry 0 1 k4
 	entry 0 1 k3
 	entry 0 1 k3
@@ -88,47 +90,49 @@ run "the six-entry total: two of the newest kernel, one each of four more" $'unp
 	entry 0 1 k1
 	entry 0 1 k0
 )
-run "a staged deployment is index 0 and an unpinned newest one is not pinned" "unpin 2" < <(
+run "a staged deployment is index 0 and counts as the latest kernel" "unpin 4" < <(
 	entry 0 0 k2
 	entry 1 1 k1
-	entry 0 1 k1
+	entry 0 1 k2
+	entry 0 1 k2
+	entry 0 1 k2
 )
-run "the booted one with a covered kernel stays pinned" "" < <(
+run "the booted one with a covered kernel stays pinned, the one after it goes" "unpin 4" < <(
+	entry 0 1 k2
+	entry 0 1 k2
 	entry 0 1 k2
 	entry 1 1 k2
-	entry 0 1 k1
+	entry 0 1 k2
 )
 run "the booted one gets pinned when it is not" "pin 1" < <(
 	entry 0 1 k2
 	entry 1 0 k1
 )
-run "the booted one with a covered kernel gets pinned and the other copy goes" "pin 1"$'\n'"unpin 2" < <(
-	entry 0 1 k2
-	entry 1 0 k2
-	entry 0 1 k2
-)
-run "kernels after the fifth are unpinned, the booted one stays" $'unpin 5\nunpin 6' < <(
-	for k in k7 k6 k5 k4 k3; do entry 0 1 "$k"; done
+run "the booted one beyond the older kernels stays, its sibling goes" $'unpin 4' < <(
+	entry 0 1 k3
 	entry 0 1 k2
 	entry 0 1 k1
 	entry 1 1 k0
+	entry 0 1 k0
 )
-run "a deployment without annotation is kept, each its own kernel" "" < <(
-	entry 1 1 -
+run "a deployment without annotation is kept and uses no slot" "" < <(
+	entry 1 1 k2
+	entry 0 1 -
 	entry 0 1 -
 	entry 0 1 k1
+	entry 0 1 k0
 )
 run "a hand pin is released like any other (covered kernel)" "unpin 2" < <(
 	entry 1 1 k2
 	entry 0 1 k1
 	entry 0 1 k1
 )
-run "unpinned covered or old entries change nothing" "" < <(
+run "unpinned entries past the limits change nothing" "" < <(
 	entry 1 1 k2
 	entry 0 0 k2
 	entry 0 0 k1
 )
-run "the limit comes from KEEP_DEPLOYMENTS" "unpin 2" 2 < <(
+run "the limits come from LATEST_KEEP and OLDER_KERNELS" "unpin 2" 1 1 < <(
 	entry 1 1 k3
 	entry 0 1 k2
 	entry 0 1 k1

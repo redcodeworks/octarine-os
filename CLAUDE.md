@@ -1760,14 +1760,14 @@ Defined in `system_files/usr/share/ublue-os/just/60-custom.just`; tests in `test
   from PRETTY_NAME at deploy time, so GRUB shows the version. The same string appears in GNOME About, the console login banner,
   systemd's boot messages, `hostnamectl` and fastfetch's OS line. The smoke scripts check its format; the version part stays channel-neutral
   (`check_version_neutral.py` reads keys that contain `version`, not PRETTY_NAME).
-- Retention (Kevin, 2026-12-01): ostree has no "keep N"; it keeps booted, rollback, staged and pinned deployments. One sentence: the menu keeps the
-  NEWEST deployment of each of the last FIVE DISTINCT kernels, except that the LATEST kernel (the kernel of the first deployment in
-  `rpm-ostree status --json` order, a staged one counts) keeps its newest TWO (Kevin, 2026-12-01: a userspace regression within the newest kernel still
-  has a rollback), so at most six entries; this is what gives the boot menu different kernels to roll back to (it replaced the
-  five-newest-deployments rule and the kernel gate on the automatic update, which is back to normal daily staging). `octarine-keep-deployments.service`
-  (enabled in `17-cleanup.sh`, `ExecStart=-` so a failure never degrades the system) runs `/usr/libexec/octarine-os/keep-deployments` at each boot: walk
-  `rpm-ostree status --json` newest first (same order and indexes as `ostree admin status`, checked on nox 2026-12-01; the staged deployment is index 0),
-  keep the first deployment of each kernel and a second one for the first kernel seen (the `ostree.linux` annotation inside `base-commit-meta["ostree.manifest"]`), unpin later ones with a seen
-  kernel and all of a kernel after the fifth. The booted deployment is pinned and never unpinned, even with a covered kernel; a deployment with no
-  readable kernel counts as its own kernel (kept). Every pin is managed, a hand pin is released like any other. Tested with fake `rpm-ostree` and
-  `ostree` in `tests/image/keep-deployments.sh`. Undo: disable the unit, `ostree admin pin --unpin <n>`.
+- Retention (Kevin, 2026-12-01, final rule): ostree has no "keep N"; it keeps booted, rollback, staged and pinned deployments. One sentence: the menu
+  keeps the newest THREE deployments of the LATEST kernel (the kernel of the first deployment in `rpm-ostree status --json` order, a staged one counts)
+  and the newest ONE of each of the TWO kernels before it, at most five entries, so the boot menu always has different kernels to roll back to and a
+  userspace regression within the latest kernel still has rollbacks (it replaced the five-newest-deployments rule and the kernel gate on the automatic
+  update, which is back to normal daily staging). `octarine-keep-deployments.service` (enabled in `17-cleanup.sh`, `ExecStart=-` so a failure never
+  degrades the system) runs `/usr/libexec/octarine-os/keep-deployments` at each boot: walk `rpm-ostree status --json` newest first (same order and
+  indexes as `ostree admin status`, checked on nox 2026-12-01; the staged deployment is index 0) and unpin every pinned deployment past the limits
+  (`LATEST_KEEP=3`, `OLDER_KERNELS=2`, env overrides for the tests); the kernel is the `ostree.linux` annotation inside
+  `base-commit-meta["ostree.manifest"]`. The booted deployment is pinned and never unpinned, even with a covered kernel, and takes no slot of its own;
+  a deployment with no readable kernel is kept and counts against no limit (and does not become the latest kernel: the first readable one does).
+  Every pin is managed, a hand pin is released like any other. Tested with fake `rpm-ostree` and `ostree` in `tests/image/keep-deployments.sh`. Undo: disable the unit, `ostree admin pin --unpin <n>`.
