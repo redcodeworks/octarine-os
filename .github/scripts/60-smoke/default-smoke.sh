@@ -105,7 +105,7 @@ check "kernel-devel is not installed (05-override-install.sh)" "! rpm -q kernel-
 for p in fwupd flatpak gnome-shell; do check "package $p still installed" "rpm -q $p"; done
 check "Bazaar in the preinstall list" "grep -qF \"[Flatpak Preinstall io.github.kolunmi.Bazaar]\" /usr/share/flatpak/preinstall.d/tools.preinstall"
 check "image version format" "grep -qE '^IMAGE_VERSION=\"[0-9]{8}-[0-9a-f]{7,}\"\$' /etc/os-release"
-check "pretty name has version and kernel" "grep -qE '^PRETTY_NAME=\"octarineOS \(v[0-9]{8}-[0-9a-f]{7,}, k[^)]+\)\"\$' /etc/os-release"
+check "pretty name has version and kernel" "grep -qE '^PRETTY_NAME=\"octarineOS \(v:[0-9]{8}-[0-9a-f]{7,}, k:[^)]+\)\"\$' /etc/os-release"
 
 check "signature policy parses" "python3 -m json.tool /etc/containers/policy.json"
 check "signature policy covers this image" "grep -q $REF /etc/containers/policy.json"
@@ -154,6 +154,7 @@ check "jq and skopeo run" "jq --version && skopeo --version"
 check "staged automatic image updates are on by default (ujust toggle-updates is the user switch)" "systemctl is-enabled rpm-ostreed-automatic.timer && grep -qx AutomaticUpdatePolicy=stage /etc/rpm-ostreed.conf"
 check "mcelog is not masked and has the Intel-only drop-in" "! systemctl is-enabled mcelog.service 2>&1 | grep -qx masked && grep -q GenuineIntel /usr/lib/systemd/system/mcelog.service.d/50-octarine-intel-only.conf"
 check "automatic update retry drop-in: bounded on-failure restart" "grep -qx Restart=on-failure /usr/lib/systemd/system/rpm-ostreed-automatic.service.d/50-octarine-retry.conf && grep -qx RestartSec=60 /usr/lib/systemd/system/rpm-ostreed-automatic.service.d/50-octarine-retry.conf && grep -qx StartLimitBurst=5 /usr/lib/systemd/system/rpm-ostreed-automatic.service.d/50-octarine-retry.conf"
+check "automatic update kernel gate: drop-in installed and script executable" "grep -qx ExecCondition=/usr/libexec/octarine-os/kernel-changed /usr/lib/systemd/system/rpm-ostreed-automatic.service.d/50-octarine-kernel-gate.conf && test -x /usr/libexec/octarine-os/kernel-changed"
 check "automatic update service waits for the network (base drop-in) and NetworkManager-wait-online is enabled" "grep -q After=network-online.target /usr/lib/systemd/system/rpm-ostreed-automatic.service.d/override.conf && systemctl is-enabled NetworkManager-wait-online.service"
 summary=$(just --justfile /usr/share/ublue-os/justfile --summary 2>&1)
 check "the assembled justfile parses (just --summary)" "just --justfile /usr/share/ublue-os/justfile --summary"

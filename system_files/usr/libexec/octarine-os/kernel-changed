@@ -1,0 +1,36 @@
+#!/usr/bin/bash
+# ExecCondition of rpm-ostreed-automatic.service (drop-in 50-octarine-kernel-gate.conf): stage a new image only when its kernel is
+# not the one we already have. Exit 0 = the kernel differs, run the update; exit 1 = same kernel, skip the run quietly (systemd
+# counts 1..254 as "condition not met", not a failure); exit 255 = the registry or the label could not be read, a plain
+# failure (the 50-octarine-retry.conf drop-in retries it).
+# The deployment `rpm-ostree upgrade` works on is the first one in `rpm-ostree status`: the staged one when there is one,
+# else the booted one. Its image reference gives the registry ref, and its kernel is the `ostree.linux` annotation that
+# rpm-ostree stored from the image label when it pulled it (a staged deployment is not checked out yet, so this is the
+# only place its kernel can be read). The remote kernel is the same label, read with skopeo without pulling the image.
+# Only the timer is gated: `ujust update` and `bootc upgrade` by hand fetch whatever is new.
+
+# any unexpected failure must be 255, never the bare 1 that set -e would exit with (that means "skip")
+set -euo pipefail
+trap 'exit 255' ERR
+
+status="$(rpm-ostree status --json)" || exit 255
+
+# the image reference of the deployment the upgrade would start from, as skopeo wants it ("docker://host/name:tag")
+ref="$(jq -r '.deployments[0]["container-image-reference"] // empty | sub("^.*(?=docker://)"; "")' <<<"${status}")" || exit 255
+have="$(jq -r '.deployments[0]["base-commit-meta"]["ostree.manifest"] // empty | fromjson | .annotations["ostree.linux"] // empty' <<<"${status}")" || exit 255
+[[ "${ref}" == docker://* && -n "${have}" ]] || {
+	echo "kernel-changed: cannot read the image ref or kernel of the current deployment" >&2
+	exit 255
+}
+
+want="$(skopeo inspect "${ref}" | jq -r '.Labels["ostree.linux"] // empty')" || want=""
+[[ -n "${want}" ]] || {
+	echo "kernel-changed: cannot read the kernel label of ${ref}" >&2
+	exit 255
+}
+
+[[ "${want}" != "${have}" ]] || {
+	echo "kernel-changed: ${ref} still has kernel ${have}, skipping the automatic update (ujust update fetches it anyway)"
+	exit 1
+}
+echo "kernel-changed: ${ref} has kernel ${want}, we have ${have}, staging"
