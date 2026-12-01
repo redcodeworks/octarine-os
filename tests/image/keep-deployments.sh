@@ -61,11 +61,32 @@ run "all different kernels are kept" "" < <(
 	entry 0 1 k4
 	entry 0 1 k3
 )
-run "the older one of two with the same kernel is unpinned" $'unpin 1\nunpin 3' < <(
+run "two on the newest kernel are kept, a third is unpinned" "unpin 2" < <(
+	entry 1 1 k2
+	entry 0 1 k2
+	entry 0 1 k2
+)
+run "two on an older kernel: the older of them is unpinned" "unpin 3" < <(
 	entry 1 1 k2
 	entry 0 1 k2
 	entry 0 1 k1
 	entry 0 1 k1
+)
+run "the newest kernel with only one deployment" "" < <(
+	entry 1 1 k2
+	entry 0 1 k1
+)
+run "the six-entry total: two of the newest kernel, one each of four more" $'unpin 2\nunpin 4\nunpin 6\nunpin 9' < <(
+	entry 1 1 k5
+	entry 0 1 k5
+	entry 0 1 k5
+	entry 0 1 k4
+	entry 0 1 k4
+	entry 0 1 k3
+	entry 0 1 k3
+	entry 0 1 k2
+	entry 0 1 k1
+	entry 0 1 k0
 )
 run "a staged deployment is index 0 and an unpinned newest one is not pinned" "unpin 2" < <(
 	entry 0 0 k2
@@ -97,8 +118,9 @@ run "a deployment without annotation is kept, each its own kernel" "" < <(
 	entry 0 1 -
 	entry 0 1 k1
 )
-run "a hand pin is released like any other (covered kernel)" "unpin 1" < <(
-	entry 1 1 k1
+run "a hand pin is released like any other (covered kernel)" "unpin 2" < <(
+	entry 1 1 k2
+	entry 0 1 k1
 	entry 0 1 k1
 )
 run "unpinned covered or old entries change nothing" "" < <(

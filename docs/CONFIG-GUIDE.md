@@ -19,10 +19,10 @@ For a variant (the developer image `octarine-os-dx`, the gamer image `octarine-o
 
 To go back to the previous deployment: `sudo bootc rollback`, then reboot.
 
-The boot menu (GRUB) lists the newest image you booted for each of the last five kernels, each titled with its version, for example
+The boot menu (GRUB) lists the newest two images of the latest kernel and the newest image of each of the four kernels before it, each titled with its version, for example
 `octarineOS (Version: 20261122-69cc88c)`; pick an older one there to boot it. This keeps the menu offering different kernels to roll back
-to. A small boot-time service (`octarine-keep-deployments.service`) pins the running deployment and releases the pins of deployments whose
-kernel a newer entry already covers and of kernels beyond the fifth (pins you set by hand are managed the same way), so the set builds up
+to, and the latest kernel has a second entry in case a build of it regresses. A small boot-time service (`octarine-keep-deployments.service`) pins the running deployment and releases the pins of deployments whose
+kernel a newer entry already covers and of kernels beyond the fifth, so at most six entries (pins you set by hand are managed the same way), so the set builds up
 over the next kernel updates. To undo: `sudo systemctl disable octarine-keep-deployments.service`, and
 `sudo ostree admin pin --unpin <n>` (the numbers are in `ostree admin status`) for entries you no longer want.
 

@@ -1,10 +1,11 @@
 #!/usr/bin/bash
 # Run at each boot by octarine-keep-deployments.service: keep the NEWEST deployment of each of the last five distinct kernels as boot menu
-# entries, so the menu always offers different kernels to roll back to.
+# entries, so the menu always offers different kernels to roll back to; the LATEST kernel keeps its newest TWO deployments (a userspace
+# regression within it still has a rollback), so the menu holds at most six entries.
 # ostree only keeps the booted, the rollback, the staged and the PINNED deployments and removes the rest at the next deploy, and it has no
 # "keep N" setting. So: walk the deployments newest first (the order of `rpm-ostree status --json`, the same as `ostree admin status`);
-# the first deployment of a kernel stays, a later one with a kernel already seen is unpinned, and so is every deployment of a kernel
-# after the fifth. The booted deployment is pinned and never unpinned, whatever its kernel. A deployment whose kernel cannot be read
+# the first deployment of a kernel stays (the first kernel seen, the latest one, also keeps a second), a later one with a kernel already
+# covered is unpinned, and so is every deployment of a kernel after the fifth. The booted deployment is pinned and never unpinned, whatever its kernel. A deployment whose kernel cannot be read
 # counts as its own kernel (never unpinned). Every pin is managed here: a hand pin is released like any other.
 # Undo: `systemctl disable octarine-keep-deployments.service`, and `sudo ostree admin pin --unpin <n>` for the entries you no longer want.
 
@@ -18,17 +19,23 @@ rpm-ostree status --json | jq -r '.deployments[] | [
 	.booted, (.pinned // false),
 	((.["base-commit-meta"]["ostree.manifest"] // "{}" | fromjson | .annotations["ostree.linux"]) // "-")
 ] | @tsv' | {
-	declare -A seen
+	declare -A have # deployments kept per kernel
 	n=0
-	kept=0
+	kernels=0
+	latest=
 	while read -r booted pinned kernel; do
 		index=$((n++))
 		if [[ "${kernel}" == - ]]; then
 			kernel="unknown-${index}"
 		fi
-		if [[ -z "${seen[${kernel}]:-}" && "${kept}" -lt "${KEEP}" ]]; then
-			seen[${kernel}]=1
-			kept=$((kept + 1))
+		if [[ "${index}" == 0 ]]; then
+			latest="${kernel}"
+		fi
+		if [[ -z "${have[${kernel}]:-}" && "${kernels}" -lt "${KEEP}" ]]; then
+			have[${kernel}]=1
+			kernels=$((kernels + 1))
+		elif [[ "${kernel}" == "${latest}" && "${have[${kernel}]:-}" == 1 ]]; then
+			have[${kernel}]=2
 		elif [[ "${booted}" != true && "${pinned}" == true ]]; then
 			ostree admin pin --unpin "${index}"
 		fi
