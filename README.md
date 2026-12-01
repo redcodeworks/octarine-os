@@ -3,7 +3,7 @@
 # octarineOS
 
 A personal [bootc](https://github.com/bootc-dev/bootc) image: Fedora Silverblue on top of Universal Blue's
-`silverblue-main`, with the niri compositor and Noctalia shell, Cockpit, backup tools and a set of
+`silverblue-main`, with the niri compositor and Noctalia shell (installed and selectable at login next to GNOME), Cockpit, backup tools and a set of
 hardening and tuning defaults. It is built daily and signed. It makes one desktop reproducible and is shared in case
 parts of it are useful to you. It is one person's configuration with no promises: read what it changes before you run it.
 The wider desktop setup is in [`CONFIG-GUIDE.md`](docs/CONFIG-GUIDE.md); the rest of the documentation is indexed in [`docs/README.md`](docs/README.md).
@@ -32,7 +32,7 @@ multimedia codecs, security-key support, `ujust` and its recipes, and automatic 
 Added by this image:
 
 **Desktop and apps**
-- niri compositor and Noctalia shell (optional)
+- niri compositor and Noctalia shell: installed, and niri is selectable as a session at login next to GNOME; `ujust niri-setup` writes the config files into your home directory
 - zsh installed (opt-in as your login shell, see `ujust user-setup`)
 - Backup tools: snapper, btrfs-assistant, borgbackup, restic, rclone
 - Virtual disk tools: libguestfs and virt-v2v (running virtual machines is in the dx image, see Variants)
@@ -54,7 +54,7 @@ Added by this image:
 - Clang, CMake, Ninja, Meson, gdb and the `-devel` libraries are not in the default image; the dx variant adds them (see Variants)
 
 **Windows compatibility**
-- A native host `wine` (with Wine Mono) is installed, mainly for tools such as OpenDeck that run Windows plugins; it adds about 2 GiB to the image, and removing the `wine` line from `packages/default/required-fedora.txt` in your fork undoes it
+- A native host `wine` (with Wine Mono) is installed, for running Windows software (apps and tools that look for a system Wine rather than the Flatpak); it is 64-bit only, adds about 2 GiB to the image, and removing the `wine` line from `packages/default/required-fedora.txt` in your fork undoes it
 
 **Homebrew**
 - Installed on first boot; formulae update automatically, upgrades are manual
@@ -123,7 +123,7 @@ In a terminal, some status lines (errors, warnings, successes, things you must d
 | `ujust flatpak-preinstall` | Installs the Flatpak apps the image lists |
 | `ujust user-setup` | Checklist for a new user: groups, login shell (zsh is opt-in), Flatpak access, fonts, a fish terminal profile, GNOME search providers |
 | `ujust gaming-setup` | Checklist for gaming: Steam (Flatpak), ProtonUp-Qt, Lutris, gamescope, MangoHud, Proton-GE, extest, launchers and GameMode tuning; on the gx image Steam and the layers are already installed and those steps are skipped |
-| `ujust niri-setup` | Sets up the niri session in your home directory: config files, portal file and Noctalia polkit agent |
+| `ujust niri-setup` | The niri session itself ships in the image; this writes the niri config, the portal file and the Noctalia polkit agent into your home directory |
 | `ujust toolbox [<name>]` | Lists, creates and manages distrobox containers |
 | `ujust switch-image [image] [channel]` | Switches to another published image (default, dx, gx, nvidia, nvidia-dx, nvidia-gx, dx-gx or its alias fx) or channel (latest, testing); `--list` shows what exists |
 | `ujust toggle-updates [enable\|disable\|status]` | Checklist of the automatic updates: image, Flatpak, distrobox and Homebrew |
