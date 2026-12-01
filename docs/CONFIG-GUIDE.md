@@ -19,10 +19,11 @@ For a variant (the developer image `octarine-os-dx`, the gamer image `octarine-o
 
 To go back to the previous deployment: `sudo bootc rollback`, then reboot.
 
-The boot menu (GRUB) lists the five newest images you booted, each titled with its version, for example
-`octarineOS (Version: 20261122-69cc88c)`; pick an older one there to boot it. A small boot-time service
-(`octarine-keep-deployments.service`) pins the running deployment and releases the pins beyond the fifth, so the set builds up
-over the next updates (one new entry per update). To undo: `sudo systemctl disable octarine-keep-deployments.service`, and
+The boot menu (GRUB) lists the newest image you booted for each of the last five kernels, each titled with its version, for example
+`octarineOS (Version: 20261122-69cc88c)`; pick an older one there to boot it. This keeps the menu offering different kernels to roll back
+to. A small boot-time service (`octarine-keep-deployments.service`) pins the running deployment and releases the pins of deployments whose
+kernel a newer entry already covers and of kernels beyond the fifth (pins you set by hand are managed the same way), so the set builds up
+over the next kernel updates. To undo: `sudo systemctl disable octarine-keep-deployments.service`, and
 `sudo ostree admin pin --unpin <n>` (the numbers are in `ostree admin status`) for entries you no longer want.
 
 ## 2. Run some `ujust` recipes
@@ -41,8 +42,6 @@ skip any step:
 - `ujust datastore-box-create` (dx image only): optional, the newer alternative: the same four services as units inside one distrobox (`ujust datastore-box setup`, then `start`). Pick one of the two; they use the same ports. Moving from the container recipes to the box is a manual cutover, see "Datastore box" in `docs/image-variants.md`.
 
 `ujust --list` shows every recipe.
-
-The automatic image update (the nightly timer) fetches and stages a new image only when its kernel version differs from the one you already have (booted or already staged). An update that changes only userspace waits for the next kernel bump; `ujust update` fetches it right away.
 
 ## Device access
 

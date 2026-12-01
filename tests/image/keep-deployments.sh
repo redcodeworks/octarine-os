@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests for keep-deployments (the five-newest boot entries): which deployments get pinned or unpinned for a given `ostree admin status`, with a fake `ostree`.
-# Needs: bash, awk.
+# Tests for keep-deployments (the newest deployment of each of the last five kernels): which deployments get pinned or unpinned for a given
+# `rpm-ostree status --json`, with fake `rpm-ostree` and `ostree`.
+# Needs: bash, jq.
 # Run: tests/image/keep-deployments.sh
 set -uo pipefail
 
@@ -11,32 +12,38 @@ script="$here/system_files/usr/libexec/octarine-os/keep-deployments"
 pass=0
 failn=0
 
-# a fake ostree: `admin status` prints the fixture, `admin pin ...` logs its arguments
+# fakes: `rpm-ostree status --json` prints the fixture, `ostree admin pin ...` logs its arguments
 mkdir "$root/bin"
+cat >"$root/bin/rpm-ostree" <<'FAKE'
+#!/usr/bin/env bash
+[[ "$*" == "status --json" ]] && cat "$FIXTURE"
+FAKE
 cat >"$root/bin/ostree" <<'FAKE'
 #!/usr/bin/env bash
-case "$1 $2" in
-"admin status") cat "$FIXTURE" ;;
-"admin pin") shift 2 && { [[ "$1" == --unpin ]] && echo "unpin $2" || echo "pin $1"; } >>"$CALLS" ;;
-*) exit 1 ;;
-esac
+[[ "$1 $2" == "admin pin" ]] || exit 1
+shift 2 && { [[ "$1" == --unpin ]] && echo "unpin $2" || echo "pin $1"; } >>"$CALLS"
 FAKE
-chmod +x "$root/bin/ostree"
+chmod +x "$root/bin/rpm-ostree" "$root/bin/ostree"
 
-# entry <booted:0|1> <pinned:0|1> [label]: one deployment as `ostree admin status` prints it
-n=0
+# entry <booted:0|1> <pinned:0|1> <kernel|-> : one deployment as a JSON object ("-" = no manifest annotation)
 entry() {
-	n=$((n + 1))
-	printf '%s default %064d.0%s\n' "$([[ $1 == 1 ]] && echo '*' || echo ' ')" "$n" "${3:+ ($3)}"
-	[[ $2 == 0 ]] || echo '    Pinned: yes'
-	echo '    origin: <unknown origin type>'
+	local booted=true pinned=true manifest
+	[[ $1 == 1 ]] || booted=false
+	[[ $2 == 1 ]] || pinned=false
+	if [[ $3 == - ]]; then
+		manifest='{}'
+	else
+		manifest=$(jq -nc --arg k "$3" '{annotations: {"ostree.linux": $k}}')
+	fi
+	jq -nc --argjson b "$booted" --argjson p "$pinned" --arg m "$manifest" \
+		'{booted: $b, pinned: $p, "base-commit-meta": {"ostree.manifest": $m}}'
 }
 
-# run <name> <expected calls, one per line> <KEEP> with the fixture on stdin
+# run <name> <expected calls, one per line> <KEEP>: the deployments, newest first, come on stdin, one JSON object per line
 run() {
 	rm -f "$root/calls"
 	touch "$root/calls"
-	cat >"$root/fixture"
+	jq -s '{deployments: .}' >"$root/fixture"
 	FIXTURE="$root/fixture" CALLS="$root/calls" KEEP_DEPLOYMENTS="${3:-5}" PATH="$root/bin:$PATH" bash "$script" >"$root/out" 2>&1
 	local rc=$?
 	if [[ $rc == 0 && "$(cat "$root/calls")" == "$2" ]]; then
@@ -49,46 +56,60 @@ run() {
 	fi
 }
 
-# the cases: the fixture is built by a process substitution (a pipe would run `run` in a subshell and lose the counters)
-n=0
-run "the booted one is pinned, the hand pin stays" "pin 1" < <(
-	entry 0 0 staged
-	entry 1 0
-	entry 0 1 rollback
+run "all different kernels are kept" "" < <(
+	entry 1 1 k5
+	entry 0 1 k4
+	entry 0 1 k3
 )
-n=0
-run "nothing to do when everything is pinned" "" < <(
-	entry 1 1
-	entry 0 1 rollback
+run "the older one of two with the same kernel is unpinned" $'unpin 1\nunpin 3' < <(
+	entry 1 1 k2
+	entry 0 1 k2
+	entry 0 1 k1
+	entry 0 1 k1
 )
-n=0
-run "the pins after the fifth are removed" $'pin 0\nunpin 5\nunpin 6' < <(
-	entry 1 0
-	for _ in 1 2 3 4 5 6; do entry 0 1; done
+run "a staged deployment is index 0 and an unpinned newest one is not pinned" "unpin 2" < <(
+	entry 0 0 k2
+	entry 1 1 k1
+	entry 0 1 k1
 )
-n=0
-run "a staged one is never pinned and does not count" "unpin 6" < <(
-	entry 0 0 staged
-	entry 1 1
-	for _ in 1 2 3 4 5; do entry 0 1; done
+run "the booted one with a covered kernel stays pinned" "" < <(
+	entry 0 1 k2
+	entry 1 1 k2
+	entry 0 1 k1
 )
-n=0
-run "the booted one stays pinned after a rollback past five" "unpin 5" < <(
-	for _ in 1 2 3 4 5 6; do entry 0 1; done
-	entry 1 1
+run "the booted one gets pinned when it is not" "pin 1" < <(
+	entry 0 1 k2
+	entry 1 0 k1
 )
-n=0
-run "unpinned entries do not count against the limit" $'pin 2\nunpin 3' 2 < <(
-	entry 0 1
-	entry 0 0
-	entry 1 0
-	entry 0 1
+run "the booted one with a covered kernel gets pinned and the other copy goes" "pin 1"$'\n'"unpin 2" < <(
+	entry 0 1 k2
+	entry 1 0 k2
+	entry 0 1 k2
 )
-n=0
+run "kernels after the fifth are unpinned, the booted one stays" $'unpin 5\nunpin 6' < <(
+	for k in k7 k6 k5 k4 k3; do entry 0 1 "$k"; done
+	entry 0 1 k2
+	entry 0 1 k1
+	entry 1 1 k0
+)
+run "a deployment without annotation is kept, each its own kernel" "" < <(
+	entry 1 1 -
+	entry 0 1 -
+	entry 0 1 k1
+)
+run "a hand pin is released like any other (covered kernel)" "unpin 1" < <(
+	entry 1 1 k1
+	entry 0 1 k1
+)
+run "unpinned covered or old entries change nothing" "" < <(
+	entry 1 1 k2
+	entry 0 0 k2
+	entry 0 0 k1
+)
 run "the limit comes from KEEP_DEPLOYMENTS" "unpin 2" 2 < <(
-	entry 1 1
-	entry 0 1
-	entry 0 1
+	entry 1 1 k3
+	entry 0 1 k2
+	entry 0 1 k1
 )
 
 echo "passed: $pass, failed: $failn"
