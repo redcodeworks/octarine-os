@@ -42,6 +42,8 @@ skip any step:
 
 `ujust --list` shows every recipe.
 
+The automatic image update (the nightly timer) fetches and stages a new image only when its kernel version differs from the one you already have (booted or already staged). An update that changes only userspace waits for the next kernel bump; `ujust update` fetches it right away.
+
 ## Device access
 
 `ujust device-access` is optional: a vendor menu (Elgato Stream Deck, Flipper Zero, Focusrite, Logitech, Thrustmaster, VKB), then a checklist of that vendor's known devices; the ones plugged in and the ones already installed start ticked. Confirming writes `/etc/udev/rules.d/70-octarine-<vendor>.rules` (the uaccess tag: a per-user ACL for the logged-in user, nothing else changes) with one `sudo` call, reloads udev and re-tags plugged devices, so no replug is needed; unticking everything removes the file. Scripted: `ujust device-access --vendor elgato --yes`. Undo: `ujust device-access --remove` (all vendors, or one with `--vendor`).
