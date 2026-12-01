@@ -44,4 +44,4 @@ skip any step:
 
 ## Device access
 
-`/usr/lib/udev/rules.d/70-octarine-devices.rules` gives the logged-in user access to four USB devices the owner uses (Stream Deck Plus, Logitech Lightspeed receiver, G502 X, Scarlett Solo 4th Gen); delete the file from the image sources to undo it.
+`ujust device-access` is optional and owner-specific: it installs udev rules that give the logged-in user access to four USB devices the owner uses (Stream Deck Plus, Logitech Lightspeed receiver, G502 X, Scarlett Solo 4th Gen), as usb node and hidraw node. The image does not ship these rules active; the recipe copies `/usr/share/octarine-os/udev/70-octarine-devices.rules` to `/etc/udev/rules.d/` with one `sudo` call and reloads udev, so it works without replugging. Undo: `ujust device-access --remove`. The image's `solaar-udev` already gives Logitech hidraw access image-wide; the recipe adds the usb-node access and the other devices. Edit the data file's vendor and product IDs in your own fork for other hardware.
