@@ -20,13 +20,13 @@
         // {pretty-name} is PRETTY_NAME from /etc/os-release and drops the trailing architecture the default format adds.
         { "type": "os", "format": "{pretty-name}" },
         "kernel",
-        // The image this system runs: IMAGE_ID from /etc/os-release, set by the image builds (the version is in the OS line above).
-        // Where it is missing the booted image reference without the registry path is shown ("octarine-os-dx:latest"), and "n/a" where
+        // The image this system runs: IMAGE_ID and IMAGE_VERSION from /etc/os-release, set by the image builds. Where they
+        // are missing the booted rpm-ostree deployment is shown ("octarine-os:latest 20261109-084e321"), and "n/a" where
         // neither exists (a toolbox container), so the line count stays fixed.
         {
             "type": "command",
             "key": "Image",
-            "text": "( . /etc/os-release 2>/dev/null; if [ -n \"$IMAGE_ID\" ]; then printf '%s' \"$IMAGE_ID\"; elif command -v rpm-ostree >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && r=$(rpm-ostree status --json 2>/dev/null | jq -r '.deployments[]|select(.booted)|.\"container-image-reference\"|sub(\"^.*/\";\"\")' 2>/dev/null) && [ -n \"$r\" ]; then printf '%s' \"$r\"; else printf 'n/a'; fi )",
+            "text": "( . /etc/os-release 2>/dev/null; if [ -n \"$IMAGE_ID\" ]; then printf '%s %s' \"$IMAGE_ID\" \"$IMAGE_VERSION\"; elif command -v rpm-ostree >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && r=$(rpm-ostree status --json 2>/dev/null | jq -r '.deployments[]|select(.booted)|\"\\((.\"container-image-reference\"|sub(\"^.*/\";\"\"))) \\(.version)\"' 2>/dev/null) && [ -n \"$r\" ]; then printf '%s' \"$r\"; else printf 'n/a'; fi )",
             "format": "{result}"
         },
         "cpu",
