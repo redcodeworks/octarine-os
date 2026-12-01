@@ -1,0 +1,8 @@
+# title: Flipper Zero
+# subsystems: usb tty
+# Format: VID:PID | name | nodes (usb, hidraw, tty) | note | manufacturer (optional: one usb rule keyed on the manufacturer string). PID * matches any product.
+# The three uaccess rules of qFlipper's 42-flipperzero.rules, same match shape (keyed on the manufacturer string), without its GROUP="dialout":
+# the logged-in user gets an ACL, ownership does not change. SUBSYSTEMS=="usb" matches the device and the tty below it. The U2F mode (0483:5741) has no rule.
+0483:5740 | Flipper Zero (serial port) | usb+tty | | Flipper Devices Inc.
+0483:df11 | Flipper Zero (DFU, firmware update) | usb+tty | | STMicroelectronics
+303a:40?? | Flipper Wi-Fi devboard (ESP32-S2, Black Magic) | usb+tty | | Flipper Devices Inc.

@@ -20,7 +20,7 @@ For a variant (the developer image `octarine-os-dx`, the gamer image `octarine-o
 To go back to the previous deployment: `sudo bootc rollback`, then reboot.
 
 The boot menu (GRUB) lists the five newest images you booted, each titled with its version and kernel, for example
-`octarineOS (Version: 20261122-69cc88c, kernel 7.3.4-300.fc45.x86_64)` (the same format Bluefin uses for its version; Silverblue takes its version from the compose commit metadata); pick an older one there to boot it. A small boot-time service
+`octarineOS (v20261122-69cc88c, k7.3.4-300.fc45.x86_64)` (v is the version, k the kernel); pick an older one there to boot it. A small boot-time service
 (`octarine-keep-deployments.service`) pins the running deployment and releases the pins beyond the fifth, so the set builds up
 over the next updates (one new entry per update). To undo: `sudo systemctl disable octarine-keep-deployments.service`, and
 `sudo ostree admin pin --unpin <n>` (the numbers are in `ostree admin status`) for entries you no longer want.
@@ -44,4 +44,8 @@ skip any step:
 
 ## Device access
 
-`/usr/lib/udev/rules.d/70-octarine-devices.rules` gives the logged-in user access to four USB devices the owner uses (Stream Deck Plus, Logitech Lightspeed receiver, G502 X, Scarlett Solo 4th Gen); delete the file from the image sources to undo it.
+`ujust device-access` is optional: a vendor menu (Elgato Stream Deck, Flipper Zero, Focusrite, Logitech, Thrustmaster, VKB), then a checklist of that vendor's known devices; the ones plugged in and the ones already installed start ticked. Confirming writes `/etc/udev/rules.d/70-octarine-<vendor>.rules` (the uaccess tag: a per-user ACL for the logged-in user, nothing else changes) with one `sudo` call, reloads udev and re-tags plugged devices, so no replug is needed; unticking everything removes the file. Scripted: `ujust device-access --vendor elgato --yes`. Undo: `ujust device-access --remove` (all vendors, or one with `--vendor`).
+
+Notes: `solaar-udev` already tags every Logitech hidraw node image-wide (racing wheels included, so there are no wheel entries); the Logitech entries add the usb node that libusb tools need. Focusrite mixer controls normally work without any rule (systemd gives sound nodes uaccess); that entry is for tools that open the usb or hidraw node. For Thrustmaster and VKB, systemd already tags joystick event nodes, so games work without a rule; the hidraw rule is for Wine and Proton and Wine-run configuration tools. Hidraw access applies at the next plug-in (the recipe's trigger re-tags plugged devices), Proton games use hidraw only when opted in with `PROTON_ENABLE_HIDRAW=0x<VID>/0x<PID>`, and Wine may then show a joystick twice (event and hidraw).
+
+To add a device, add a line `VID:PID | name | nodes | note` to the vendor's file in `/usr/share/octarine-os/udev/<vendor>.devices` (nodes: `usb`, `hidraw`, `usb+hidraw`; a PID of `*` matches any product); a new vendor is a new `.devices` file with `# title:` and `# subsystems:` header lines.

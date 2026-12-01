@@ -1,0 +1,26 @@
+# title: Focusrite devices (Scarlett, Vocaster, Clarett)
+# subsystems: usb hidraw
+# Format: VID:PID | name | nodes (usb, hidraw, tty) | note | manufacturer (optional: one usb rule keyed on the manufacturer string). PID * matches any product.
+# The ALSA mixer controls normally work without any rule (systemd gives the sound nodes uaccess). These entries are for tools that
+# open the usb or hidraw node. IDs from the Linux driver sound/usb/mixer_scarlett2.c; the 4th-gen 16i16/18i16/18i20 and the ISA C8X are left out
+# (their IDs are from a secondary source).
+1235:8203 | Scarlett 6i6 Gen 2 | usb+hidraw
+1235:8204 | Scarlett 18i8 Gen 2 | usb+hidraw
+1235:8201 | Scarlett 18i20 Gen 2 | usb+hidraw
+1235:8211 | Scarlett Solo Gen 3 | usb+hidraw
+1235:8210 | Scarlett 2i2 Gen 3 | usb+hidraw
+1235:8212 | Scarlett 4i4 Gen 3 | usb+hidraw
+1235:8213 | Scarlett 8i6 Gen 3 | usb+hidraw
+1235:8214 | Scarlett 18i8 Gen 3 | usb+hidraw
+1235:8215 | Scarlett 18i20 Gen 3 | usb+hidraw
+1235:8218 | Scarlett Solo Gen 4 | usb+hidraw
+1235:8219 | Scarlett 2i2 Gen 4 | usb+hidraw
+1235:821a | Scarlett 4i4 Gen 4 | usb+hidraw
+1235:8216 | Vocaster One | usb+hidraw
+1235:8217 | Vocaster Two | usb+hidraw
+1235:8206 | Clarett 2Pre USB | usb+hidraw
+1235:8207 | Clarett 4Pre USB | usb+hidraw
+1235:8208 | Clarett 8Pre USB | usb+hidraw
+1235:820a | Clarett+ 2Pre | usb+hidraw
+1235:820b | Clarett+ 4Pre | usb+hidraw
+1235:820c | Clarett+ 8Pre | usb+hidraw

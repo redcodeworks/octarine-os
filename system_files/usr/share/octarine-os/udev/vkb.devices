@@ -1,0 +1,12 @@
+# title: VKB devices (flight simulator)
+# subsystems: hidraw
+# Format: VID:PID | name | nodes (usb, hidraw, tty) | note | manufacturer (optional: one usb rule keyed on the manufacturer string). PID * matches any product.
+# Hidraw nodes only (see thrustmaster.devices for why). Vendor ID 231d is confirmed by the Star Citizen LUG wiki and the VKBDevCfg Wine workaround doc.
+# Other VKB devices (other STECS stems and grips, SCG, T-Rudder, Kosmosima, SEM) are covered by the vendor-wide entry; their product IDs are unverified.
+# 231d:012e was read from the owner's device (lsusb on nox, 2026-12-01: "VKB-Sim (C) Alex Oz 2023 S-TECS MODERN THROTTLE MAX STEM").
+231d:* | Any VKB device | hidraw | every product of this vendor
+231d:0200 | Gladiator EVO R / NXT R | hidraw
+231d:0201 | Gladiator NXT / EVO L | hidraw
+231d:0126 | Space Gunfighter / Gunfighter R | hidraw
+231d:0127 | Gunfighter L | hidraw
+231d:012e | S-TECS Modern Throttle Max Stem | hidraw
