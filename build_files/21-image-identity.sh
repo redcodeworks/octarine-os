@@ -21,8 +21,8 @@ set_os_release_field() {                                                  # key 
 }
 set_os_release_field IMAGE_ID octarine-os
 set_os_release_field IMAGE_VERSION "${IMAGE_VERSION:-unknown}"
-# the boot menu entry (ostree titles it from PRETTY_NAME): name, build version and kernel, so the entries can be told apart
-set_os_release_field PRETTY_NAME "octarineOS (v:${IMAGE_VERSION}, k:$(rpm -q --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core))"
+# the boot menu entry (ostree titles it from PRETTY_NAME): name and build version (Bluefin's wording), so the entries can be told apart
+set_os_release_field PRETTY_NAME "octarineOS (Version: ${IMAGE_VERSION})"
 bash -c '. /usr/lib/os-release && [[ "${IMAGE_ID}" == octarine-os ]]'
 echo "== resulting os-release"
 cat /usr/lib/os-release

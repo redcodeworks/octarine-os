@@ -1754,11 +1754,11 @@ Defined in `system_files/usr/share/ublue-os/just/60-custom.just`; tests in `test
   in every copy of a public image) and a copy of `/sysroot/ostree/repo/objects`; neither is created by this
   repo's Containerfile or `build.sh`. Findings are with the hub for follow-up.
 
-## Boot menu: version, kernel and five deployments (2026-11-23)
+## Boot menu: version and five deployments (2026-11-23)
 
-- PRETTY_NAME is `octarineOS (v:<IMAGE_VERSION>, k:<kernel-core version>)` (abbreviated 2026-12-01, Kevin; Bluefin writes `<name> (Version: <version>)` in its `00-image-info.sh`, we add the kernel and shorten the labels, one colon and no space between the letter and its value); Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
+- PRETTY_NAME is `octarineOS (Version: <IMAGE_VERSION>)` (Bluefin's own wording from its `00-image-info.sh`, without the kernel: Kevin, 2026-12-01, replacing the short `v:`/`k:` form with the kernel from #339); Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
   `variants/{dx,gx,nvidia}/*.sh` (each variant has its own IMAGE_VERSION, so each rewrites it; keep the four lines identical). ostree builds the BLS title
-  from PRETTY_NAME at deploy time, so GRUB shows version and kernel. The same string appears in GNOME About, the console login banner,
+  from PRETTY_NAME at deploy time, so GRUB shows the version. The same string appears in GNOME About, the console login banner,
   systemd's boot messages, `hostnamectl` and fastfetch's OS line. The smoke scripts check its format; the version part stays channel-neutral
   (`check_version_neutral.py` reads keys that contain `version`, not PRETTY_NAME).
 - Retention: ostree has no "keep N"; it keeps booted, rollback, staged and pinned deployments. `octarine-keep-deployments.service` (enabled in
