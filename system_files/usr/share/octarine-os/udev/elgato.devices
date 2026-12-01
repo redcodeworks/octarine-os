@@ -1,0 +1,21 @@
+# title: Elgato devices (Stream Deck)
+# subsystems: usb hidraw
+# Format: VID:PID | name | nodes (usb, hidraw, tty) | note | manufacturer (optional: one usb rule keyed on the manufacturer string). PID * matches any product.
+# Stream Deck models, from python-elgato-streamdeck (ProductIDs.py); the library talks to the hidraw node through hidapi.
+0fd9:0060 | Stream Deck Original | usb+hidraw
+0fd9:006d | Stream Deck Original V2 | usb+hidraw
+0fd9:0080 | Stream Deck MK.2 | usb+hidraw
+0fd9:00b9 | Stream Deck MK.2 Module (V2) | usb+hidraw
+0fd9:00a5 | Stream Deck MK.2 Scissor | usb+hidraw
+0fd9:0063 | Stream Deck Mini | usb+hidraw
+0fd9:00b3 | Stream Deck Mini Discord | usb+hidraw
+0fd9:0090 | Stream Deck Mini MK.2 | usb+hidraw
+0fd9:00b8 | Stream Deck Mini MK.2 Module | usb+hidraw
+0fd9:006c | Stream Deck XL | usb+hidraw
+0fd9:008f | Stream Deck XL V2 | usb+hidraw
+0fd9:00ba | Stream Deck XL V2 Module | usb+hidraw
+0fd9:009a | Stream Deck Neo | usb+hidraw
+0fd9:0086 | Stream Deck Pedal | usb+hidraw
+0fd9:0084 | Stream Deck Plus | usb+hidraw
+0fd9:00aa | Stream Deck Studio | usb+hidraw
+0fd9:00c6 | Stream Deck Plus XL | usb+hidraw

@@ -1,0 +1,34 @@
+# title: Logitech devices (receivers, mice)
+# subsystems: usb
+# Format: VID:PID | name | nodes (usb, hidraw, tty) | note | manufacturer (optional: one usb rule keyed on the manufacturer string). PID * matches any product.
+# Usb nodes only: the image's solaar-udev rule already tags every Logitech (046d) hidraw node, which also covers the racing wheels
+# (the installed oversteer-udev only changes driver attributes), so there are no wheel entries. The usb node is what libusb tools need.
+# Receivers are from Solaar's table (base_usb.py).
+046d:c548 | Bolt receiver | usb
+046d:c52b | Unifying receiver | usb
+046d:c532 | Unifying receiver | usb
+046d:c539 | Lightspeed receiver | usb
+046d:c53a | Lightspeed receiver | usb
+046d:c53d | Lightspeed receiver | usb
+046d:c53f | Lightspeed receiver | usb
+046d:c541 | Lightspeed receiver | usb
+046d:c545 | Lightspeed receiver | usb
+046d:c547 | Lightspeed receiver | usb
+046d:c54d | Lightspeed receiver | usb
+046d:c517 | Nano receiver (27 MHz, EX100) | usb
+046d:c518 | Nano receiver | usb
+046d:c51a | Nano receiver | usb
+046d:c51b | Nano receiver | usb
+046d:c521 | Nano receiver | usb
+046d:c525 | Nano receiver | usb
+046d:c526 | Nano receiver | usb
+046d:c52e | Nano receiver | usb
+046d:c52f | Nano receiver | usb
+046d:c531 | Nano receiver | usb
+046d:c534 | Nano receiver | usb
+046d:c535 | Nano receiver | usb
+046d:c537 | Nano receiver | usb
+046d:c098 | G502 X LIGHTSPEED mouse | usb | verified on hardware (seen on the USB cable)
+046d:c099 | G502 X mouse | usb | from libratbag, not verified on hardware
+046d:4099 | G502 X Plus mouse | usb | from libratbag, not verified on hardware
+046d:c095 | G502 X Plus mouse | usb | from libratbag, not verified on hardware

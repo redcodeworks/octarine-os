@@ -3728,49 +3728,12 @@ scheduler *args:
     for k in "${!names[@]}"; do [ "${undos[$k]}" != - ] && echo "  ${names[$k]}: ${undos[$k]}"; done
     exit "$failed"
 
-# Give your user access to the owner's USB devices (udev rules, sudo)
+# Give your user access to USB devices by vendor: menu, checklist, udev rules (sudo)
 [group('Setup')]
 [positional-arguments]
 device-access *args:
     #!/usr/bin/env bash
-    set -uo pipefail
-    usage="Usage: ujust device-access [--yes|--no] [--remove] [-h]"
-    mode=ask
-    action=install
-    while [ "$#" -gt 0 ]; do
-        case "$1" in
-            --yes) mode=yes ;;
-            --no) mode=no ;;
-            --remove) action=remove ;;
-            help | --help | -h) printf '%s\n' 'Installs udev rules that give the logged-in user access (uaccess tag, a per-user ACL) to the owner'\''s USB devices: Elgato Stream Deck Plus, Logitech Lightspeed receiver, Logitech G502 X LIGHTSPEED and Focusrite Scarlett Solo 4th Gen, each as usb node and hidraw node. `ujust device-access [--yes|--no] [--remove]`. It copies /usr/share/octarine-os/udev/70-octarine-devices.rules to /etc/udev/rules.d/ and reloads udev, in ONE sudo call (a security-key touch, never retried). The image already gives Solaar access to Logitech hidraw nodes (solaar-udev); this adds the usb nodes and the other devices. Running it again changes nothing. --no only prints the plan. Undo: `ujust device-access --remove` (deletes that file from /etc/udev/rules.d and reloads udev).'; exit 0 ;;
-            *) echo "Unknown option: $1" >&2; echo "$usage" >&2; exit 2 ;;
-        esac
-        shift
-    done
-    if [ "$(id -u)" = 0 ]; then echo "Run this as your user, not as root: sudo is used for the one change." >&2; exit 1; fi
-    src="${DEVICE_ACCESS_SRC:-/usr/share/octarine-os/udev/70-octarine-devices.rules}"
-    dest="${DEVICE_ACCESS_DEST:-/etc/udev/rules.d/70-octarine-devices.rules}"
-    if [ "$action" = install ]; then
-        if [ ! -r "$src" ]; then echo "Rules file not found: $src" >&2; exit 1; fi
-        if cmp -s "$src" "$dest"; then echo "Already done: $dest is installed."; echo "Undo: ujust device-access --remove"; exit 0; fi
-        steps="install -m 0644 $src $dest"
-        echo "Undo: ujust device-access --remove"
-    else
-        if [ ! -e "$dest" ]; then echo "Already done: $dest does not exist."; exit 0; fi
-        steps="rm -f $dest"
-    fi
-    reload="udevadm control --reload && udevadm trigger --action=add --subsystem-match=usb --subsystem-match=hidraw"
-    echo "Commands (one sudo call, a security-key touch, never retried): $steps && $reload"
-    if [ "$mode" = no ]; then echo "Plan only."; exit 0; fi
-    if [ "$mode" != yes ]; then
-        menu_lib="${OCTARINE_MENU_LIB:-/usr/share/octarine-os/lib/menu.sh}"
-        # shellcheck source=/dev/null
-        if [ -r "$menu_lib" ]; then . "$menu_lib"; fi
-        if ! declare -F menu_confirm >/dev/null || ! menu_confirm "Apply?" y; then echo "Nothing changed."; exit 0; fi
-    fi
-    if ! sudo bash -c "$steps && $reload"; then echo "FAILED. Re-run: ujust device-access$([ "$action" = remove ] && echo ' --remove')" >&2; exit 1; fi
-    echo "Done. The rules apply to devices already plugged in (no replug needed)."
-    exit 0
+    exec bash "${OCTARINE_DEVICE_ACCESS_LIB:-/usr/share/octarine-os/lib/device-access.sh}" "$@"
 
 # Turn on Wake-on-LAN (magic packet) for the wired NIC through NetworkManager
 [group('Setup')]
