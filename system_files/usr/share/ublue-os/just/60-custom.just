@@ -3728,6 +3728,13 @@ scheduler *args:
     for k in "${!names[@]}"; do [ "${undos[$k]}" != - ] && echo "  ${names[$k]}: ${undos[$k]}"; done
     exit "$failed"
 
+# Give your user access to USB devices by vendor: menu, checklist, udev rules (sudo)
+[group('Setup')]
+[positional-arguments]
+device-access *args:
+    #!/usr/bin/env bash
+    exec bash "${OCTARINE_DEVICE_ACCESS_LIB:-/usr/share/octarine-os/lib/device-access.sh}" "$@"
+
 # Turn on Wake-on-LAN (magic packet) for the wired NIC through NetworkManager
 [group('Setup')]
 [positional-arguments]
