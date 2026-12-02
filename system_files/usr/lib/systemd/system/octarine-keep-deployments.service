@@ -1,5 +1,5 @@
 [Unit]
-Description=Keep the five newest deployments as boot menu entries (octarineOS)
+Description=Keep the newest three builds of the latest kernel and the newest of each of the two kernels before it as boot menu entries (octarineOS)
 Documentation=https://github.com/redcodeworks/octarine-os/blob/main/docs/CONFIG-GUIDE.md
 ConditionPathExists=/run/ostree-booted
 

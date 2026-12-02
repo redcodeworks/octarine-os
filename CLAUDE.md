@@ -410,7 +410,6 @@ The image workflows used to start with `ublue-os/remove-unwanted-software` (38 s
   `ExecCondition`); that cannot help after a wake from sleep (the target is already reached), where the run failed with
   "pinging container registry". Our separate drop-in `50-octarine-retry.conf` adds a bounded retry (`Restart=on-failure`,
   `RestartSec=60`, five starts per hour); the policy stays untouched. `NetworkManager-wait-online.service` is enabled; the smoke test checks both.
-  **Kernel gate (2026-12-01, Kevin):** one sentence: before the timer's run, compare the kernel the registry serves for our ref with the kernel we already have, and skip when equal. Drop-in `rpm-ostreed-automatic.service.d/50-octarine-kernel-gate.conf` sets `ExecCondition=/usr/libexec/octarine-os/kernel-changed` (exit 0 = run, 1 = same kernel, skipped quietly with one journal line, 255 = unreadable, a plain failure the retry drop-in retries; an ERR trap turns any unexpected failure into 255, because `set -e`'s bare 1 would mean "skip"). The script takes the FIRST deployment of `rpm-ostree status --json` (staged if there is one, else booted, which is what `rpm-ostree upgrade` starts from, so a staged kernel is compared and the timer does not re-stage nightly), its image ref from `container-image-reference` (the part from `docker://`, so every `ostree-*` transport prefix and any `ujust switch-image` channel works, nothing hardcoded) and its kernel from the `ostree.linux` annotation inside `base-commit-meta["ostree.manifest"]` (a staged deployment is not checked out yet, so there is no `/usr/lib/modules` to read; `uname -r` is not used). The remote kernel is the image label `ostree.linux` read with `skopeo inspect` (no pull, public registry). The label is not set by our build: it is inherited from the Universal Blue base (our build keeps the base kernel, dx/gx/nvidia layers add none), and chunkah copies the config labels and removes only `ostree.commit` and `ostree.final-diffid`; checked live 2026-12-01 on the dx image (annotation and registry label `7.3.6-300.fc45.x86_64`); a missing label makes the gate fail with 255 on purpose (no "update anyway" fallback). Only the timer is gated: `ujust update` (image source) and a hand-typed `bootc upgrade` fetch whatever is new, and `ujust toggle-updates` is unchanged. Consequence: a userspace-only image update waits for the next kernel bump or a manual `ujust update` (also in `docs/CONFIG-GUIDE.md`). Tests: `tests/image/kernel-changed.sh` (stubbed `rpm-ostree` and `skopeo`, the three outcomes), one smoke line in `default-smoke.sh`.
 - Never put security key registrations (`u2f_keys`), private keys or `.env` files in `system_files/`;
   the build guard and gitleaks hook both reject them.
 - `just` takes positional arguments only. Recipe text changes must pass `just --fmt --check`.
@@ -1754,14 +1753,21 @@ Defined in `system_files/usr/share/ublue-os/just/60-custom.just`; tests in `test
   in every copy of a public image) and a copy of `/sysroot/ostree/repo/objects`; neither is created by this
   repo's Containerfile or `build.sh`. Findings are with the hub for follow-up.
 
-## Boot menu: version, kernel and five deployments (2026-11-23)
+## Boot menu: version and five kernels (2026-11-23, retention by kernel 2026-12-01)
 
-- PRETTY_NAME is `octarineOS (v:<IMAGE_VERSION>, k:<kernel-core version>)` (abbreviated 2026-12-01, Kevin; Bluefin writes `<name> (Version: <version>)` in its `00-image-info.sh`, we add the kernel and shorten the labels, one colon and no space between the letter and its value); Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
+- PRETTY_NAME is `octarineOS (Version: <IMAGE_VERSION>)` (Bluefin's own wording from its `00-image-info.sh`, without the kernel: Kevin, 2026-12-01, replacing the short `v:`/`k:` form with the kernel from #339); Silverblue gets its version from the compose commit metadata instead, and bootc's importer never sets that, so PRETTY_NAME is the only route. Written next to IMAGE_VERSION in `21-image-identity.sh` and in
   `variants/{dx,gx,nvidia}/*.sh` (each variant has its own IMAGE_VERSION, so each rewrites it; keep the four lines identical). ostree builds the BLS title
-  from PRETTY_NAME at deploy time, so GRUB shows version and kernel. The same string appears in GNOME About, the console login banner,
+  from PRETTY_NAME at deploy time, so GRUB shows the version. The same string appears in GNOME About, the console login banner,
   systemd's boot messages, `hostnamectl` and fastfetch's OS line. The smoke scripts check its format; the version part stays channel-neutral
   (`check_version_neutral.py` reads keys that contain `version`, not PRETTY_NAME).
-- Retention: ostree has no "keep N"; it keeps booted, rollback, staged and pinned deployments. `octarine-keep-deployments.service` (enabled in
-  `17-cleanup.sh`, `ExecStart=-` so a failure never degrades the system) runs `/usr/libexec/octarine-os/keep-deployments` at each boot: pin the booted
-  deployment, unpin pinned ones after the fifth in `ostree admin status` order (never the booted one). A hand pin is one of the five by recency.
-  Tested with a fake `ostree` in `tests/image/keep-deployments.sh`. Undo: disable the unit, `ostree admin pin --unpin <n>`.
+- Retention (Kevin, 2026-12-01, final rule): ostree has no "keep N"; it keeps booted, rollback, staged and pinned deployments. One sentence: the menu
+  keeps the newest THREE deployments of the LATEST kernel (the kernel of the first deployment in `rpm-ostree status --json` order, a staged one counts)
+  and the newest ONE of each of the TWO kernels before it, at most five entries, so the boot menu always has different kernels to roll back to and a
+  userspace regression within the latest kernel still has rollbacks (it replaced the five-newest-deployments rule and the kernel gate on the automatic
+  update, which is back to normal daily staging). `octarine-keep-deployments.service` (enabled in `17-cleanup.sh`, `ExecStart=-` so a failure never
+  degrades the system) runs `/usr/libexec/octarine-os/keep-deployments` at each boot: walk `rpm-ostree status --json` newest first (same order and
+  indexes as `ostree admin status`, checked on nox 2026-12-01; the staged deployment is index 0) and unpin every pinned deployment past the limits
+  (`LATEST_KEEP=3`, `OLDER_KERNELS=2`, env overrides for the tests); the kernel is the `ostree.linux` annotation inside
+  `base-commit-meta["ostree.manifest"]`. The booted deployment is pinned and never unpinned, even with a covered kernel, and takes no slot of its own;
+  a deployment with no readable kernel is kept and counts against no limit (and does not become the latest kernel: the first readable one does).
+  Every pin is managed, a hand pin is released like any other. Tested with fake `rpm-ostree` and `ostree` in `tests/image/keep-deployments.sh`. Undo: disable the unit, `ostree admin pin --unpin <n>`.
