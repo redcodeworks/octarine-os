@@ -1,0 +1,15 @@
+# Derived from ublue-os/ucore system_files/minimal/usr/lib/systemd/system/cockpit.service (Apache-2.0, https://github.com/ublue-os/ucore).
+# Deviation: the unit is not enabled by default (17-cleanup.sh); `sudo systemctl enable --now cockpit.service` starts the
+# web service container (cockpit-ws.container) now and at every boot.
+[Unit]
+Description=Cockpit container
+Wants=cockpit-ws.service
+After=cockpit-ws.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+
+[Install]
+WantedBy=default.target

@@ -68,10 +68,15 @@ for p in libvirt qemu-kvm cockpit-machines virt-manager virt-viewer libvirt-nss;
 	check "VM-hosting package $p is NOT installed (dx only)" "! rpm -q $p"
 done
 check "libguestfs tools stay (guestfish)" "rpm -q guestfs-tools"
+# The Cockpit web service is a container started by a Quadlet (ucore style): the RPM web service must not come back, the units ship and stay off
+check "cockpit-ws RPM is NOT installed (the web service is a container)" "! rpm -q cockpit-ws"
+check "cockpit-ws Quadlet ships with the floating ws image and registry auto-update" "grep -qx 'Image=quay.io/cockpit/ws:latest' /usr/share/containers/systemd/cockpit-ws.container && grep -qx 'AutoUpdate=registry' /usr/share/containers/systemd/cockpit-ws.container"
+check "cockpit.service ships and starts cockpit-ws.service" "grep -qx 'Wants=cockpit-ws.service' /usr/lib/systemd/system/cockpit.service"
+check "cockpit.service and cockpit.socket are not enabled by default" "! systemctl is-enabled cockpit.service 2>/dev/null && ! systemctl is-enabled cockpit.socket 2>/dev/null"
 # OPTIONAL packages (optional-fedora.txt and optional-negativo17.txt of the pinned octarine-bins image): informational only, never fail (the missing list is reported below)
 for p in gstreamer1-plugins-bad gstreamer1-plugins-ugly fish gum niri noctalia btrfs-assistant nautilus-python wtype socat gnome-shell-extension-gsconnect gnome-shell-extension-appindicator gnome-shell-extension-auto-move-windows \
 	gnome-shell-extension-caffeine gnome-shell-extension-dash-to-dock gpaste gnome-shell-extension-gpaste \
-	nautilus-gsconnect cockpit cockpit-podman cockpit-storaged cockpit-networkmanager \
+	nautilus-gsconnect cockpit-system cockpit-podman cockpit-storaged cockpit-networkmanager \
 	cockpit-ostree cockpit-selinux cockpit-files cockpit-packagekit cockpit-sosreport cockpit-kdump \
 	pcp python3-pcp powertop iotop-c lm_sensors usbip podman-compose kind podman-docker podman-tui \
 	restic rclone guestfs-tools libguestfs \

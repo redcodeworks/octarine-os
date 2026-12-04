@@ -401,7 +401,7 @@ The image workflows used to start with `ublue-os/remove-unwanted-software` (38 s
   repo and is pulled in by a `ujust` recipe, such as `ujust gnome-candy <recipe>`. System-level files
   (PAM, sysctl, firewalld, `/etc` defaults) are fine in `system_files/`.
 - Podman only; no Docker daemon.
-- `sshd`, `tailscaled`, `cockpit.socket` and the snapper timers stay off by default. `mcelog.service` is NOT masked any more: the packaged unit skips itself without `/dev/mcelog` and when `edac_mce_amd` is loaded, and our drop-in `mcelog.service.d/50-octarine-intel-only.conf` (`ExecCondition` on `GenuineIntel`) skips it on any other CPU, so Intel keeps machine-check logging and AMD gets no failed unit (checked 2026-11: the kernel has `CONFIG_X86_MCELOG_LEGACY=y`; behavior on an Intel machine is untested).
+- `sshd`, `tailscaled`, `cockpit.service` and the snapper timers stay off by default. `mcelog.service` is NOT masked any more: the packaged unit skips itself without `/dev/mcelog` and when `edac_mce_amd` is loaded, and our drop-in `mcelog.service.d/50-octarine-intel-only.conf` (`ExecCondition` on `GenuineIntel`) skips it on any other CPU, so Intel keeps machine-check logging and AMD gets no failed unit (checked 2026-11: the kernel has `CONFIG_X86_MCELOG_LEGACY=y`; behavior on an Intel machine is untested).
   The image enables staged automatic updates by default: the base image's `ublue-os-update-services` enables
   `rpm-ostreed-automatic.timer` and ships `/etc/rpm-ostreed.conf` with `AutomaticUpdatePolicy=stage` (our `build.sh` adds
   nothing; the smoke test checks both). Image changes must not disable or alter that default. `ujust toggle-updates` is the
@@ -772,8 +772,19 @@ Shipped to everyone who uses the image as-is (moved here from the README's forme
 - **sysctl:** `vm.overcommit_memory=1`, `kptr_restrict`, `ptrace_scope`, a very high `vm.max_map_count`, SysRq enabled.
 - **Kernel argument:** none in any image. `iommu=pt` used to ship in the dx image (`kargs.d/10-iommu.toml`); since 2026-11-13 it is opt-in, through `ujust virthost-setup` (it matters only for machines that pass devices through to VMs). A machine that had it from an older dx image loses it on the first image that drops the file until the step is run (`sudo rpm-ostree kargs --append-if-missing=iommu=pt`, reboot; undo `--delete-if-present=iommu=pt`). `tests/readme-defaults.sh` and `dx-smoke.sh` assert that no tree ships a `kargs.d` file with iommu, and the smoke tests of `build.yml` assert the file is absent.
 - **Size and compilers:** the default image carries only `gcc`, `gcc-c++`, `make` and `binutils` since 2026-11-14 (the base had none; about 221 MiB); the dx image provides the full toolchain, and `ujust toolbox` can still create a toolbox. ROCm was removed from the image (2026-11-08): GPU compute tooling lives in a rootless distrobox, created by the `rocm` step of `ujust hardware-setup` (the dx images exclude it from the shared list too, see below).
-- **Services:** only `pmcd` and `pmlogger` are enabled; `sshd`, `tailscaled`, `cockpit.socket`
+- **Services:** only `pmcd` and `pmlogger` are enabled; `sshd`, `tailscaled`, `cockpit.service`
   and the snapper timers are installed and left off.
+- **Cockpit web service is a container (2026-12-04, as in ucore).** The `cockpit-ws` RPM is not installed (the `cockpit` meta
+  package was replaced by `cockpit-system` in `packages/default/optional-fedora.txt`; the other `cockpit-*` host modules stay RPMs).
+  `system_files/usr/share/containers/systemd/cockpit-ws.container` (Quadlet, derived from ucore, Apache-2.0) runs
+  `quay.io/cockpit/ws:latest` PRIVILEGED with `/` mounted at `/host` and `--pid host`, and `cockpit.service`
+  (`system_files/usr/lib/systemd/system/`, oneshot, `PartOf` link) starts it. Both are OFF by default, as `cockpit.socket` was:
+  `sudo systemctl enable --now cockpit.service` (needs network on first use: the image is pulled then). The floating `latest` tag and
+  `AutoUpdate=registry` are a deliberate, dated exception to the pin-external-by-digest rule (Kevin, 2026-12-04, as ucore does):
+  do not pin it. `AutoUpdate=registry` only acts when `podman-auto-update.timer` is enabled; ucore's repo does not enable it
+  (not found there), nor do we. The firewall zone never listed Cockpit (the RPM's `cockpit.xml` was not in it), so port 9090 stays
+  closed until the user opens it (`sudo firewall-cmd --add-port=9090/tcp`, add `--permanent` to keep it). `default-smoke.sh` asserts
+  that `cockpit-ws` is not installed, the two units ship and neither is enabled; whether a kept module pulls `cockpit-ws` back in only the build proves.
 - **First install and signatures:** step 2 of the README switches on a stock Fedora, whose container policy accepts any
   image, so it is unverified (users can check first with `cosign verify --key cosign.pub ghcr.io/redcodeworks/octarine-os:latest`).
   The image installs its own policy (default `reject` plus a `sigstoreSigned` rule for `ghcr.io/redcodeworks/octarine-os`
