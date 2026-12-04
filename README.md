@@ -36,7 +36,7 @@ Added by this image:
 - zsh: an alternative login shell (`ujust user-setup`)
 - Backup tools: snapper, btrfs-assistant, borgbackup, restic, rclone
 - Virtual disk tools: libguestfs and virt-v2v
-- Cockpit and its host modules: web-based system administration
+- Cockpit: web-based system administration (the web service runs as a container; `sudo systemctl enable --now cockpit.service` starts it)
 - PCP: performance metrics history
 - Tailscale and `usbip`: VPN and USB over the network
 - Podman extras: podman-compose, podman-tui, podman-docker, kind; rootless Podman socket
@@ -163,6 +163,8 @@ from the owner's fork) that `ujust gaming-setup` installs for Steam, and the [sc
 (scx, GPL-2.0, by the sched-ext authors); the license texts and source records are in `/usr/share/licenses/octarine-binaries/`. They are built in the owner's separate octarine-bins repository; if they cannot be installed the build fails (nothing new is published, the previous image stays).
 
 The gx image installs [Steam](https://store.steampowered.com) (Valve; packaged by [negativo17](https://negativo17.org)), [gamescope](https://github.com/ValveSoftware/gamescope) (Valve), [MangoHud](https://github.com/flightlessmango/MangoHud), [GameMode](https://github.com/FeralInteractive/gamemode) (Feral Interactive) and [Sunshine](https://github.com/LizardByte/Sunshine) (LizardByte, GPL-3.0), each under its own license; Fedora packages them, except Steam (negativo17) and Sunshine (the LizardByte COPR).
+
+The Cockpit web service units are derived from [ucore](https://github.com/ublue-os/ucore) (Universal Blue, Apache-2.0).
 
 The numbered build scripts are derived from Bluefin's [build_files/base](https://github.com/ublue-os/bluefin/tree/main/build_files/base) (Universal Blue, Apache-2.0).
 
