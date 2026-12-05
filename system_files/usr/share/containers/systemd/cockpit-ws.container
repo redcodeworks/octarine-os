@@ -1,0 +1,23 @@
+# Derived from ublue-os/ucore system_files/minimal/usr/share/containers/systemd/cockpit-ws.container (Apache-2.0, https://github.com/ublue-os/ucore).
+# The Cockpit web service runs as a container, as in ucore; the host modules (cockpit-system, cockpit-podman, ...) stay RPMs.
+# Deviations: none in the unit. It is not enabled by default (see cockpit.service). The floating `latest` tag and registry
+# auto-update are deliberate (owner's decision, 2026-12-04), an exception to pinning external inputs by digest.
+[Unit]
+Description=Cockpit web service container
+After=network-online.target
+Wants=network-online.target
+PartOf=cockpit.service
+
+[Container]
+Image=quay.io/cockpit/ws:latest
+ContainerName=ws
+Environment=NAME=ws
+AutoUpdate=registry
+Volume=/:/host
+PodmanArgs=--pid host --privileged
+Exec=/container/label-run
+
+[Service]
+Restart=always
+# Cockpit exits with 128 + SIGTERM when Podman stops the container.
+SuccessExitStatus=143

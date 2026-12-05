@@ -7,9 +7,11 @@ echo "::group:: ===$(basename "$0")==="
 
 set -eoux pipefail
 
-# Only what has to run by default. sshd, tailscaled, cockpit.socket and the snapper
+# Only what has to run by default. sshd, tailscaled and the snapper
 # timers are installed but left off; enable them on demand, e.g.
 #   sudo systemctl enable --now tailscaled
+# The Cockpit web service is the cockpit-ws container (a Quadlet, as in ucore); cockpit.service, which starts it, is left off too:
+#   sudo systemctl enable --now cockpit.service
 # The VM-hosting set (libvirt, QEMU, cockpit-machines) is not in this image; the dx variant installs it and relies on
 # libvirt's packaged presets and socket activation. The base image already enables automatic update staging (rpm-ostreed-automatic.timer).
 # The Flatpak preinstall list is installed by `ujust flatpak-preinstall` from a desktop session, not by a boot unit:

@@ -32,8 +32,8 @@ usbip
 restic
 rclone
 
-# --- Cockpit (host modules) ---
-cockpit
+# --- Cockpit (host modules; the web service is a container, see system_files/usr/share/containers/systemd/cockpit-ws.container) ---
+cockpit-system
 cockpit-podman
 cockpit-storaged
 cockpit-networkmanager
