@@ -15,7 +15,7 @@ on:
     branches-ignore:
       - main
   schedule:
-    - cron: "0 6 * * 3"  # Wednesdays 06:00 UTC: only the zizmor job runs
+    - cron: "23 6 * * 3"  # Wednesdays 06:23 UTC: only the zizmor job runs
   workflow_dispatch:
     inputs:
       ref:
