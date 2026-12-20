@@ -5,13 +5,17 @@
 # A failing stage fails the whole build: nothing is half built, nothing is published. Every component is required.
 ARG BUILDER
 
+# Dependency caches (CI only; nothing here needs them). `just bins-component` mounts host directories with `podman build --volume` when BINS_CACHE_DIR is set:
+# the dnf package cache (/var/cache/libdnf5, kept: keepcache=1, and no `dnf5 clean all`, which would empty the mount; the stage is never shipped, so its size does not
+# matter), Cargo's registry and git directories (scx, extest) and the Zig global cache (ghostty, BINS_ZIG_CACHE). Without the mounts the paths are plain
+# directories of the stage and everything is downloaded as before.
+
 # ---- scx
 FROM ${BUILDER} AS scx
 
-RUN dnf5 -y install --setopt=install_weak_deps=False --setopt=strict=1 \
+RUN dnf5 -y install --setopt=install_weak_deps=False --setopt=strict=1 --setopt=keepcache=1 \
         git-core rust cargo clang llvm lld libbpf-devel elfutils-libelf-devel zlib-devel libzstd-devel \
-        pkgconf-pkg-config bpftool make gcc binutils \
-    && dnf5 clean all
+        pkgconf-pkg-config bpftool make gcc binutils
 
 COPY lib /binaries/lib
 COPY scx /binaries/scx
@@ -26,10 +30,9 @@ RUN STAGE_SH=/binaries/lib/stage.sh /binaries/scx/build.sh /binaries/scx/schedul
 # ---- extest
 FROM ${BUILDER} AS extest
 
-RUN dnf5 -y install --setopt=install_weak_deps=False --setopt=strict=1 \
+RUN dnf5 -y install --setopt=install_weak_deps=False --setopt=strict=1 --setopt=keepcache=1 \
         git-core rust cargo gcc binutils \
-        rust-std-static-i686-unknown-linux-gnu glibc-devel.i686 libgcc.i686 \
-    && dnf5 clean all
+        rust-std-static-i686-unknown-linux-gnu glibc-devel.i686 libgcc.i686
 
 COPY lib /binaries/lib
 COPY extest /binaries/extest
@@ -42,14 +45,13 @@ FROM ${BUILDER} AS ghostty
 
 # Build dependencies from Fedora's repositories (verified to exist in Fedora 45: gtk4 4.24, libadwaita 1.10, gtk4-layer-shell 1.3, blueprint-compiler 0.22).
 # blueprint-compiler, gettext, pandoc, ncurses (tic) and libxml2 (xmllint) are what a git checkout needs beyond the source tarball.
-RUN dnf5 -y install --setopt=install_weak_deps=False --setopt=strict=1 \
+RUN dnf5 -y install --setopt=install_weak_deps=False --setopt=strict=1 --setopt=keepcache=1 \
         git-core gcc gcc-c++ pkgconf-pkg-config curl jq tar xz minisign \
         gettext pandoc-cli blueprint-compiler libxml2 ncurses gobject-introspection \
         gtk4-devel libadwaita-devel gtk4-layer-shell-devel glib2-devel gobject-introspection-devel \
         mesa-libEGL-devel libGL-devel wayland-devel wayland-protocols-devel libX11-devel libxkbcommon-devel \
         harfbuzz-devel fontconfig-devel freetype-devel libpng-devel zlib-ng-compat-devel bzip2-devel expat-devel \
-        oniguruma-devel simdutf-devel \
-    && dnf5 clean all
+        oniguruma-devel simdutf-devel
 
 COPY lib /binaries/lib
 COPY ghostty /binaries/ghostty
@@ -57,7 +59,7 @@ COPY ghostty /binaries/ghostty
 # the pinned Zig, verified (fails the build on any mismatch), then the pinned source
 RUN /binaries/ghostty/fetch-zig.sh /binaries/ghostty/zig.env /opt/zig
 RUN /binaries/lib/fetch-source.sh /binaries/ghostty/upstream.env /src
-RUN ZIG_DIR=/opt/zig STAGE_SH=/binaries/lib/stage.sh /binaries/ghostty/build.sh /binaries/ghostty/upstream.env /src /out
+RUN BINS_ZIG_CACHE=/zig-cache ZIG_DIR=/opt/zig STAGE_SH=/binaries/lib/stage.sh /binaries/ghostty/build.sh /binaries/ghostty/upstream.env /src /out
 
 # ---- assemble: one directory per component, the union of licenses, the combined SOURCE and BUILDINFO, the COMPONENTS list
 # Where each component tree comes from: the stage of the same name (a one-shot `just bins-build`), or a named build context that holds the tree as `out/`
