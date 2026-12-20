@@ -1,4 +1,0 @@
-# Kernel arguments of the image (bootc kargs.d, ostree backend with GRUB: applied at the next boot of a new deployment, and kept by `bootc upgrade`).
-# iommu=pt: AMD-Vi passthrough mode, only matters for device passthrough (VMs).
-# amdgpu.ppfeaturemask: the default 0xfff7bfff with the overdrive bit 0x4000 ORed in (tools such as LACT); not 0xffffffff, which sets every bit.
-kargs = ["iommu=pt", "amdgpu.ppfeaturemask=0xfff7ffff"]

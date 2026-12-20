@@ -169,7 +169,7 @@ warn "zsh login files source /etc/profile (brew.sh relies on it)" "grep -q /etc/
 # ---- Release, identity, boot
 warn "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE fedora: the base became Fedora Remix on 2026-12-15)" "( . /etc/os-release; [ \"\$ID\" = fedora ] || { [ \"\$ID\" = fedora-remix ] && case \" \$ID_LIKE \" in *\" fedora \"*) true;; *) false;; esac; } )"
 warn "release matches a numeric base tag ($BASE_TAG)" "case \"$BASE_TAG\" in [0-9]*) grep -qx \"VERSION_ID=$BASE_TAG\" /etc/os-release;; esac"
-warn "boot and hardware files exist (kargs.d with iommu=pt and the amdgpu ppfeaturemask, the Scarlett WirePlumber drop-in, sshd key-pair-only hardening)" "grep -q iommu=pt /usr/lib/bootc/kargs.d/20-octarine-os.toml && grep -q ppfeaturemask /usr/lib/bootc/kargs.d/20-octarine-os.toml && test -s /usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf && grep -qx 'AuthenticationMethods publickey' /etc/ssh/sshd_config.d/45-hardening.conf"
+warn "boot and hardware files exist (the Scarlett WirePlumber drop-in, sshd key-pair-only hardening)" "test -s /usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf && grep -qx 'AuthenticationMethods publickey' /etc/ssh/sshd_config.d/45-hardening.conf"
 warn "systemd-remount-fs.service is masked (it fails on the read-only composefs root)" "[ \"\$(readlink /etc/systemd/system/systemd-remount-fs.service)\" = /dev/null ]"
 warn "initramfs holds the watermark" "lsinitrd /usr/lib/modules/*/initramfs.img | grep -qF usr/share/plymouth/themes/octarine/watermark.png"
 warn "GDM logo override compiled" "GSETTINGS_BACKEND=memory gsettings --schemadir /usr/share/glib-2.0/schemas get org.gnome.login-screen logo | grep -qF octarine-logo.png"
