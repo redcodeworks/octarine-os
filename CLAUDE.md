@@ -118,11 +118,16 @@ published images stay untouched). Until the pin switch lands the image still pin
   `schedulers.tsv`, `extest/lib/` + `lib64/libextest.so`, `ghostty/root/usr/...` + `FILES`, each with `SOURCE`, `BUILDINFO`, `LICENSES/`. A layout
   change goes reader first.
 - **Workflow** (`bins.yml`, not a required check): a push to `testing` that touches `bins/**`, the workflow or `80-bins/**` (paths filter), or a
-  dispatch (always builds; no `pull_request` trigger). `plan` skips the build when `testing` already is the signed build of the same inputs
-  (tag `inputs-<hash>`, `bins_inputs.py`; the Justfile is no input), `build` (about 18 min cold, no layer cache) pushes
-  `ghcr.io/redcodeworks/octarine-os-bins:<date>-<sha>`, `sign` signs it with the repository key (environment `signing`) and then moves `testing`.
-  No `latest`: the pin is bumped from the signed `testing` digest. `bins/**`, `bins.yml` and `80-bins/**` are pipeline-only in
-  `inputs_hash.py`, so a bins-only push never rebuilds the OS image. The package starts private: make it public by hand.
+  dispatch (always builds; no `pull_request` trigger). `plan` skips everything when `testing` already is the signed build of the same inputs
+  (tag `inputs-<hash>`, `bins_inputs.py`, whole image; the Justfile is no input: a `bins-build` recipe change needs a manual dispatch) and
+  reads the component list into the matrix. `build` is a matrix, one parallel job per component (`just bins-component <name>` builds only that
+  stage and writes `/out` as a normalized tar, uploaded as a workflow artifact; nothing per component goes to a registry; `fail-fast: false`, any
+  failure fails the run and `assemble` does not run). `assemble` downloads the artifacts and builds the final image with `just bins-assemble`
+  (same `Containerfile` and `assemble.sh` as the one-shot `just bins-build`: the assemble stage takes each component from the stage of that name
+  or from a named build context, `ARG <NAME>_FROM`), checks the layout and pushes
+  `ghcr.io/redcodeworks/octarine-os-bins:<date>-<sha>` (cold about 20 min wall time, no layer cache); `sign` signs it with the repository key
+  (environment `signing`) and then moves `testing`. No `latest`: the pin is bumped from the signed `testing` digest. `bins/**`, `bins.yml` and
+  `80-bins/**` are pipeline-only in `inputs_hash.py`, so a bins-only push never rebuilds the OS image. The package starts private: make it public by hand.
 - **Pins:** scx and Ghostty by tag AND commit (the build fails unless the tag resolves to that commit), extest from Kevin's fork by commit,
   Zig by URL and sha256 (+ minisign), the builder by digest. All bumps are by hand (no weekly check here); Zig moves only with a Ghostty pin.
 - **Determinism:** no version, revision or date goes into the image and `--timestamp 0` is passed, so the same pins give the same digest.
