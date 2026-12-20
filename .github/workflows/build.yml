@@ -304,6 +304,13 @@ jobs:
         with:
           tool: just
 
+      # cosign is needed in THIS job (a tool installed in the plan job does not carry over): base_pin.py verifies the base image, and `just rechunk`
+      # verifies the chunkah image (chunkah_ref.py)
+      - name: Set up cosign
+        uses: ./.github/actions/setup-tool
+        with:
+          tool: cosign
+
       - name: Image Name
         id: image-name
         run: |
