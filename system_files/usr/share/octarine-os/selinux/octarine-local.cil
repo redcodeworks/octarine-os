@@ -7,3 +7,17 @@
 ; 3: tuned 2.28 runs `bootc loader-entries set-options-for-source` at every start (tuned issue #895, fix PR #892 open 2026-11); bootc's selinux probe (crates/lib/src/lsm.rs test_install_t) runs `chcon -t invalid_bootcinstall_testlabel_t` on a temp file, which needs mac_admin and is expected to fail.
 ;    Do NOT grant mac_admin (it lets the domain set any label): only stop logging the denial. Drop this rule when tuned no longer starts bootc from tuned_t.
 (dontaudit tuned_t self (capability2 (mac_admin)))
+; 4-11: snapper on the btrfs subvolumes /opt, /srv, /root and /usr/local (their real directories are /var/opt, /var/srv, /var/roothome, /var/usrlocal).
+;      snapperd runs confined as snapperd_t and may create directories only under snapperd_data_t. selinux-policy 45 labels <dir>/.snapshots as snapperd_data_t
+;      for /, /etc, /usr, /var, /mnt and /home, but not for these four, so `snapper create` fails with: denied { create } comm="snapperd" name="1" scontext=snapperd_t
+;      tcontext=usr_t tclass=dir. snapperd resets the label of .snapshots to the policy default before it creates a snapshot, so only a file-context rule helps (chcon does not stick).
+;      Both the visible path and the literal /var path are listed: /var/srv has no path equivalence in file_contexts.subs_dist (the others do, the duplicates are harmless).
+;      Remove these rules when the distribution policy labels these paths itself (check with matchpathcon).
+(filecon "/opt/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/srv/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/root/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/usr/local/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/var/opt/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/var/srv/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/var/roothome/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))
+(filecon "/var/usrlocal/[.]snapshots(/.*)?" any (system_u object_r snapperd_data_t ((s0) (s0))))

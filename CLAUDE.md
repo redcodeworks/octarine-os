@@ -85,8 +85,11 @@ history, CI or branching internals. American English. No test reads the README.
   expected silently. Any other `fedora*`/`updates*` or `copr:...:ublue-os:*` id only WARNS (`::warning::`); every other id (RPM Fusion,
   another COPR, a vendor repository) fails the build. No RPM Fusion is in the base. The exact-match history: archive "Image build steps added
   2026-11-14".
-- **SELinux** (`06`): `semodule -i octarine-local.cil` after every package step (three narrow rules, reasons in the file; remove a rule when
-  its upstream fix is in the image).
+- **SELinux** (`06`): `semodule -i octarine-local.cil` after every package step (narrow rules, reasons in the file; remove a rule when
+  its upstream fix is in the image). Rules 4-11 are `filecon` rules giving `snapperd_data_t` to `<dir>/.snapshots` for `/opt`, `/srv`, `/root`, `/usr/local` and
+  their `/var` targets (2026-12-20): confined `snapperd` creates snapshot directories only under that type and resets the label of `.snapshots` to the
+  policy default first, so `chcon` is futile. The image ships no snapper configs and enables no snapper timer (the configs live in the owner's `/etc`).
+  Check with `matchpathcon /opt/.snapshots` (the build log and a smoke warning do it); whether CIL `filecon` reaches `file_contexts` is not proven offline.
 - **Binaries** (`10`): see "Prebuilt binaries". **Services** (`17`): only brew units, `octarine-keep-deployments.service`, global
   `podman.socket`, pcp units when pcp is installed; `sshd`, `tailscaled`, `cockpit.service`, snapper timers stay off.
 - **gamescope capability** (`11-gamescope-caps.sh`, after the binaries step, 2026-12-20, Kevin): when the optional package `gamescope` is installed, `setcap
