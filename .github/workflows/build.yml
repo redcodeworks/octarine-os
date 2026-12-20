@@ -414,20 +414,32 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
           exit "${rc}"
 
-      # The compilers and the linker the image ships (gcc, gcc-c++, make, binutils) must work: compile, link and run a C and a C++ program
+      # The compilers and the linker the image ships (gcc, gcc-c++, make, binutils) should work: compile, link and run a C and a C++ program.
+      # A WARNING, never fatal (Kevin, 2026-12-20): the result goes to an annotation and the job summary, the step itself stays green.
       - name: Compiler smoke test
         run: |
-          set -euo pipefail
-          podman run --rm -v "${PWD}/.github/scripts/60-smoke/compiler-smoke.sh:/compiler-smoke.sh:ro" "${IMAGE_NAME}:${DEFAULT_TAG}" bash /compiler-smoke.sh
+          set -uo pipefail
+          log="${RUNNER_TEMP}/compiler-smoke.log"
+          podman run --rm -v "${PWD}/.github/scripts/60-smoke/compiler-smoke.sh:/compiler-smoke.sh:ro" "${IMAGE_NAME}:${DEFAULT_TAG}" bash /compiler-smoke.sh 2>&1 | tee "${log}"
+          if [[ "${PIPESTATUS[0]}" != 0 ]]; then
+            echo "::warning title=Compiler smoke test::the compilers or the linker of the image do not work (see the log of this step)"
+            { echo "### Compiler smoke test"; echo "WARNING: failed"; echo '```'; tail -n 15 "${log}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
       # Tier 1 compatibility check: every shipped scheduler against the kernel of THIS image, statically (kernel config, the
       # kernel's own BTF read out of vmlinuz, the kernel symbols and struct sched_ext_ops members each scheduler's embedded BPF
-      # object requires). It loads nothing; a failure here fails the build and so blocks the promotion of this build.
+      # object requires). It loads nothing. A WARNING, never fatal (Kevin, 2026-12-20): a scheduler that does not fit the kernel
+      # breaks only `ujust scheduler`, not boot or updates.
       - name: Check the shipped schedulers against the image kernel
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          log="${RUNNER_TEMP}/scx-kernel.log"
           podman run --rm -v "${PWD}/.github/scripts/60-smoke/scx-kernel-check.py:/scx-kernel-check.py:ro" "${IMAGE_NAME}:${DEFAULT_TAG}" \
-            bash -c 'kver=$(ls /usr/lib/modules | head -n1); echo "kernel ${kver}"; python3 -I /scx-kernel-check.py --kernel-dir "/usr/lib/modules/${kver}"'
+            bash -c 'kver=$(ls /usr/lib/modules | head -n1); echo "kernel ${kver}"; python3 -I /scx-kernel-check.py --kernel-dir "/usr/lib/modules/${kver}"' 2>&1 | tee "${log}"
+          if [[ "${PIPESTATUS[0]}" != 0 ]]; then
+            echo "::warning title=Scheduler kernel check::a shipped scheduler does not fit the image kernel (see the log of this step)"
+            { echo "### Scheduler kernel check"; echo "WARNING: failed"; echo '```'; tail -n 15 "${log}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
       # Optional packages that could not be installed (build.sh writes the list): a warning each, never a failure
       - name: Report missing optional packages

@@ -31,6 +31,28 @@ t "warn of a true command prints PASS and no annotation" "out=\$(. $root/helpers
 t "warn appends a line to GITHUB_STEP_SUMMARY when it is set" "GITHUB_STEP_SUMMARY=$root/sum; export GITHUB_STEP_SUMMARY; (. $root/helpers.sh; warn 'in summary' false) >/dev/null; grep -q 'in summary' $root/sum"
 t "warn works without GITHUB_STEP_SUMMARY (unset)" "unset GITHUB_STEP_SUMMARY; (. $root/helpers.sh; set -u; warn d false) >/dev/null"
 t "a failing warn and a passing check leave the exit state ok, a later failing check still fails" "[ \"\$(. $root/helpers.sh; warn a false >/dev/null; check b true >/dev/null; check c false >/dev/null; warn d false >/dev/null; echo \$fail)\" = 1 ]"
+
+# policy_covers_image: a sigstoreSigned entry for the reference, its key file present, and the registries.d file with the attachments switched on
+mkpol() { # dir [skip-key] [skip-reg] [type]
+	local d=$1 t=${4:-sigstoreSigned}
+	mkdir -p "$d/etc/containers/registries.d" "$d/etc/pki/containers"
+	printf '{"transports":{"docker":{"ghcr.io/org/img":[{"type":"%s","keyPath":"/etc/pki/containers/org-img.pub"}],"":[{"type":"insecureAcceptAnything"}]}}}\n' "$t" >"$d/etc/containers/policy.json"
+	[ -n "${2:-}" ] || echo key >"$d/etc/pki/containers/org-img.pub"
+	[ -n "${3:-}" ] || printf 'docker:\n  ghcr.io/org:\n    use-sigstore-attachments: true\n' >"$d/etc/containers/registries.d/org-img.yaml"
+}
+mkpol "$root/p1"
+mkpol "$root/p2" 1
+mkpol "$root/p3" "" 1
+mkpol "$root/p4" "" "" insecureAcceptAnything
+mkpol "$root/p5"
+sed -i 's/true/false/' "$root/p5/etc/containers/registries.d/org-img.yaml"
+pol() { echo "REF=${3:-ghcr.io/org/img} SMOKE_ROOT=$root/$1; export REF SMOKE_ROOT; . $root/helpers.sh; policy_covers_image"; }
+t "policy_covers_image passes for a complete policy (also for a mixed-case reference)" "bash -c '$(pol p1)' && bash -c '$(pol p1 x GHCR.io/Org/Img)'"
+t "policy_covers_image fails when the key file is missing" "! bash -c '$(pol p2)'"
+t "policy_covers_image fails when the registries.d file is missing" "! bash -c '$(pol p3)'"
+t "policy_covers_image fails when the entry is not sigstoreSigned" "! bash -c '$(pol p4)'"
+t "policy_covers_image fails when the attachments are not switched on" "! bash -c '$(pol p5)'"
+t "policy_covers_image fails for a reference the policy does not name" "! bash -c '$(pol p1 x ghcr.io/org/other)'"
 echo
 echo "$pass passed, $failn failed"
 [ "$failn" = 0 ]
