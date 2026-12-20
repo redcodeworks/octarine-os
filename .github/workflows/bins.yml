@@ -1,0 +1,213 @@
+name: Bins image
+# Builds ghcr.io/redcodeworks/octarine-os-bins (the prebuilt binaries: sched_ext schedulers, extest, Ghostty; source in bins/), signs it with the repository key
+# and moves its `testing` tag. NOT part of the OS image build: build.yml neither waits for it nor depends on it (until the pin switch the OS image pins the old
+# octarine-bins digest, afterwards it pins a digest of THIS image). Nothing here is a required check.
+#
+# Triggers: a push to `testing` that touches bins/, this workflow or its scripts (the paths filter is only here: no ruleset requires a check of this workflow),
+# and a manual dispatch (unfiltered, always builds). There is no pull_request trigger: no image is built on a dev branch. A dispatch from a branch other than
+# `testing` builds for validation and publishes nothing. There is no `latest` and no promotion on main: the pin of the OS image is bumped from the signed
+# `testing` digest.
+#
+# plan: on a push, nothing to build when the registry already holds a signed `testing` image built from these inputs (bins_skip.py); the build job is then
+# skipped (a skipped job is a success). build: bins/Containerfile through `just bins-build` (about 18 minutes cold, no layer cache), the layout check, one push under
+# the immutable tag <date>-<sha>. sign: signs that digest (environment `signing`), verifies it, and only THEN moves `testing` to it, so `testing` never points at
+# an unsigned image. The GHCR package is created private by the first push; the owner makes it public by hand.
+on:
+  push:
+    branches:
+      - testing
+    paths:
+      - bins/**
+      - .github/workflows/bins.yml
+      - .github/scripts/80-bins/**
+  workflow_dispatch:
+
+# one run per ref at a time, none cancelled: two runs never move `testing` out of order
+concurrency:
+  group: bins-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  plan:
+    name: Plan the bins build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+      publish: ${{ steps.names.outputs.publish }}
+      image: ${{ steps.names.outputs.image }}
+      version: ${{ steps.names.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # only testing publishes; any other ref builds for validation
+      - name: Names and channel
+        id: names
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          publish=false
+          [[ "${REF}" != refs/heads/testing ]] || publish=true
+          {
+            echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/octarine-os-bins"
+            echo "version=$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+            echo "publish=${publish}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Login to GitHub Container Registry
+        if: steps.names.outputs.publish == 'true' && github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up the CI Python
+        if: steps.names.outputs.publish == 'true' && github.event_name == 'push'
+        uses: ./.github/actions/setup-ci-python
+
+      - name: Set up cosign
+        if: steps.names.outputs.publish == 'true' && github.event_name == 'push'
+        uses: ./.github/actions/setup-tool
+        with:
+          tool: cosign
+
+      # a dispatch and any other ref always build
+      - name: Decide whether a build is needed
+        id: decide
+        env:
+          IMAGE: ${{ steps.names.outputs.image }}
+          PUBLISH: ${{ steps.names.outputs.publish }}
+        run: |
+          if [[ "${PUBLISH}" == true && "${GITHUB_EVENT_NAME}" == push ]]; then
+            uv run --frozen --no-dev python -I .github/scripts/80-bins/bins_skip.py "${IMAGE}"
+          else
+            echo "skip=false" >> "${GITHUB_OUTPUT}"
+            echo "skip=false (a dispatch or a validation ref always builds)"
+          fi
+
+  build:
+    name: Build the bins image
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digests }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Login to GitHub Container Registry
+        if: needs.plan.outputs.publish == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up the CI Python
+        uses: ./.github/actions/setup-ci-python
+
+      - name: Set up just
+        uses: ./.github/actions/setup-tool
+        with:
+          tool: just
+
+      # the pinned builder, every component in its own stage; any failing stage fails this step and the run
+      - name: Build
+        env:
+          IMAGE: octarine-os-bins:${{ needs.plan.outputs.version }}
+        run: just bins-build "${IMAGE}"
+
+      - name: Check the layout
+        env:
+          IMAGE: octarine-os-bins:${{ needs.plan.outputs.version }}
+        run: just bins-layout "${IMAGE}"
+
+      # one push under the version tag: one manifest digest, which the signature belongs to; `testing` is not touched here (the sign job moves it after signing)
+      - name: Push under the version tag
+        id: push
+        if: needs.plan.outputs.publish == 'true'
+        env:
+          LOCAL: octarine-os-bins:${{ needs.plan.outputs.version }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: uv run --frozen --no-dev python -I .github/scripts/80-bins/bins_push.py "${LOCAL}" "${IMAGE}" "${VERSION}"
+
+  # signing is in this workflow, not in a reusable one: the environment secret SIGNING_SECRET does not reach a job of a reusable workflow
+  sign:
+    name: Sign the bins image and move testing
+    needs: [plan, build]
+    if: needs.build.result == 'success' && needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: signing
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up the CI Python
+        uses: ./.github/actions/setup-ci-python
+        with:
+          cache: false  # this job holds the signing key: no cache
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up cosign
+        uses: ./.github/actions/setup-tool
+        with:
+          tool: cosign
+          cache: "false"   # the signing key is present in this job: install and verify cosign fresh, never restore it
+
+      - name: Sign the pushed digest
+        env:
+          COSIGN_EXPERIMENTAL: false
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No pushed digest to sign ('${DIGEST}')"; exit 1; }
+          # old bundle format (https://github.com/containers/container-libs/issues/388), as the OS image is signed
+          cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY "${IMAGE}@${DIGEST}"
+
+      - name: Verify the signature
+        env:
+          IMAGE: ${{ needs.plan.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key cosign.pub "${IMAGE}@${DIGEST}" > /dev/null
+
+      # AFTER the digest is signed and verified, `testing` moves to it (a registry-side copy that keeps the digest, then a read-back)
+      - name: Move testing to the signed digest
+        env:
+          IMAGE: ${{ needs.plan.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          uv run --frozen --no-dev python -I .github/scripts/30-publish/move_tags.py "${IMAGE}" "${DIGEST}" testing
+          uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key cosign.pub "${IMAGE}:testing" > /dev/null
+          echo "signed: testing -> ${DIGEST}"
