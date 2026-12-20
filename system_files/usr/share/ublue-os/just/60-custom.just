@@ -3750,6 +3750,13 @@ wake-on-lan *args:
     fi
     exit 0
 
+# Add a Windows entry to the GRUB menu (a second disk with its own EFI partition); report first, --apply writes
+[group('Setup')]
+[positional-arguments]
+windows-dualboot *args:
+    #!/usr/bin/env bash
+    exec bash "${OCTARINE_WINDOWS_DUALBOOT_LIB:-/usr/share/octarine-os/lib/windows-dualboot.sh}" "$@"
+
 # Create and manage toolboxes (distrobox images with tools); no arguments opens a menu (--help for usage)
 [group('Toolbox')]
 [positional-arguments]
