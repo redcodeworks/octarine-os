@@ -50,6 +50,25 @@ def failed_jobs() -> str:
         return ""
 
 
+def cause_text(info) -> str:
+    """The failed job (linked), its step, the first error annotation and the number of
+    warnings of the run, as markdown lines; "" when the run could not be read or no job
+    failed.
+
+    Receives the dict of `ci.run_summary` (or None).
+    """
+    # nothing to add when the run could not be read or nothing failed
+    if not info or not info["job"]:
+        return ""
+    job = f"[{info['job']}]({info['url']})" if info["url"] else info["job"]
+    lines = [f"- Failed job: {job}, step: {info['step']}"]
+    # quote the cause only when the job left an error annotation
+    if info["error"]:
+        lines.append(f"- Cause (first error annotation): {ci.text(info['error'], 400)}")
+    lines.append(f"- Warnings in this run: {info['warnings']}")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     """Open, update or close the failure issue of a dx or latest publication.
 
@@ -76,6 +95,11 @@ def main(argv=None):
     )
     now = env("NOW") or time.strftime("%Y-%m-%d", time.gmtime())
     failed = failed_jobs() or "see the run"
+    cause = (
+        cause_text(ci.run_summary(f"{owner}/{name}", env("GITHUB_RUN_ID") or ""))
+        if mode == "fail"
+        else ""
+    )
     gh = ci.github()  # keep the client: gh.rest only holds a weak reference to it
     rest = gh.rest
 
@@ -115,14 +139,19 @@ def main(argv=None):
                 data={
                     "title": env("ISSUE_TITLE")
                     or sys.exit("ISSUE_TITLE: parameter null or not set"),
-                    "body": env("ISSUE_BODY"),
+                    "body": f"{env('ISSUE_BODY')}\n\n- Run: {run_url}\n- Commit: {sha}"
+                    + (f"\n{cause}" if cause else ""),
                     "labels": [label],
                 },
                 **repo,
             )
             ci.log.info(f"opened an issue for {run_url}")
         elif number is not None and env("FAIL_COMMENT"):
-            comment(number, f"{env('FAIL_COMMENT')} ({now}): {run_url} (commit {sha}).")
+            comment(
+                number,
+                f"{env('FAIL_COMMENT')} ({now}): {run_url} (commit {sha})."
+                + (f"\n{cause}" if cause else ""),
+            )
             ci.log.info(f"commented on #{number} for {run_url}")
         elif number is None:
             body = f"""The dx image of channel {channel} (or the publication of its `latest`) failed on main, so `octarine-os-dx:latest` stays on the previous image (the default image publishes its own `latest` independently).

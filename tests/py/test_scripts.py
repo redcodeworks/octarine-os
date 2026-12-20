@@ -378,6 +378,31 @@ def test_a_failure_with_an_open_issue_comments_and_opens_no_second_one(github, f
     )
 
 
+def test_the_failure_text_links_the_job_and_quotes_the_cause_and_warning_count():
+    """The issue text links the failed job, quotes the first error and counts warnings;
+    it is empty when the run could not be read or nothing failed.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "ci_issue", script_path("ci_issue.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    info = {
+        "job": "Build and push image",
+        "step": "Smoke test image",
+        "url": "https://x/job/2",
+        "error": "boom",
+        "warnings": 7,
+    }
+    text = mod.cause_text(info)
+    assert "[Build and push image](https://x/job/2)" in text
+    assert "step: Smoke test image" in text and "boom" in text
+    assert "Warnings in this run: 7" in text
+    assert mod.cause_text(None) == "" and mod.cause_text({**info, "job": ""}) == ""
+
+
 def test_a_recovery_comments_and_closes_the_issue(github, fakes):
     """A recovery comments and closes the issue."""
     github.issues = [fixture("issue", number=41)]
@@ -576,3 +601,41 @@ def test_prune_with_dry_run_off_deletes_through_the_api(github):
         ("DELETE", "/users/o/packages/container/i/versions/102"),
         ("DELETE", "/users/o/packages/container/i/versions/101"),
     ]
+
+
+# ---- sanity.py: the suite matrix of test.yml against the directories of tests/
+def test_sanity_names_a_test_directory_missing_from_the_suite_matrix(
+    tmp_path, monkeypatch
+):
+    """A tests/<dir> with shell suites that the matrix lacks, a matrix entry without
+    suites and a stray tests/*.sh are all reported; matching trees report nothing.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "sanity", script_path("sanity.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "test.yml").write_text(
+        "jobs:\n  suite:\n    strategy:\n      matrix:\n        group: [a, b]\n"
+    )
+    (tmp_path / "tests" / "a").mkdir(parents=True)
+    (tmp_path / "tests" / "a" / "x.sh").write_text("")
+    monkeypatch.chdir(tmp_path)
+
+    # b is in the matrix without suites
+    assert [m for m in mod.bad_test_groups() if "tests/b" in m]
+    (tmp_path / "tests" / "b").mkdir()
+    (tmp_path / "tests" / "b" / "y.sh").write_text("")
+    assert mod.bad_test_groups() == []
+    # a new directory the matrix does not name, and a stray file
+    (tmp_path / "tests" / "c").mkdir()
+    (tmp_path / "tests" / "c" / "z.sh").write_text("")
+    (tmp_path / "tests" / "stray.sh").write_text("")
+    found = mod.bad_test_groups()
+    assert any("tests/c holds shell suites" in m for m in found)
+    assert any("tests/stray.sh is outside a group" in m for m in found)

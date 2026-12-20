@@ -36,6 +36,11 @@ fix:
     echo "Checking syntax: Justfile"
     just --unstable --fmt -f Justfile || { exit 1; }
 
+# Run the chunkah pin bump by hand (no weekly schedule since 2026-12-20): one pull request into testing when the pin moved; `just bump-pins true` only prints what it would do
+[group('Utility')]
+bump-pins dry_run="false":
+    gh workflow run bump-pins.yml --ref testing -f dry_run={{ dry_run }}
+
 # Clean Repo
 [group('Utility')]
 clean:

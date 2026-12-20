@@ -151,6 +151,43 @@ def aggregate(name, **env):
     )
 
 
+def test_run_summary_names_the_failed_job_step_first_error_and_counts_warnings():
+    """The summary of a run names the first failed job and step, quotes its first error
+    annotation, links the job and counts every warning; with no failed job it is empty.
+    """
+    from types import SimpleNamespace as NS
+
+    def ann(level, message):
+        return NS(annotation_level=level, message=message)
+
+    ok = NS(id=1, name="plan", html_url="u1", conclusion="success", steps=[])
+    skipped = NS(id=3, name="sign", html_url="u3", conclusion="skipped", steps=[])
+    bad = NS(
+        id=2,
+        name="Build and push image",
+        html_url="https://x/job/2",
+        conclusion="failure",
+        steps=[
+            NS(name="Set up job", conclusion="success"),
+            NS(name="Smoke test image", conclusion="failure"),
+        ],
+    )
+    notes = {
+        1: [ann("warning", "w1")],
+        2: [ann("warning", "w2"), ann("failure", "boom"), ann("failure", "later")],
+    }
+    info = ci.summarize_run([ok, bad, skipped], lambda job_id: notes[job_id])
+    assert info == {
+        "job": "Build and push image",
+        "step": "Smoke test image",
+        "url": "https://x/job/2",
+        "error": "boom",
+        "warnings": 2,
+    }
+    # no failed job: nothing to name
+    assert ci.summarize_run([ok], lambda job_id: [])["job"] == ""
+
+
 @pytest.mark.parametrize(
     "env, ok",
     [

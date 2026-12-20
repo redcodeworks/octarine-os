@@ -29,7 +29,7 @@ history, CI or branching internals. American English. No test reads the README.
   `bootc container lint --fatal-warnings`. ARGs sit before the first FROM.
 - `build_files/`: `build.sh` (orchestrator, Bluefin's shape; every file derived from a Bluefin file has a header saying so) and its numbered
   steps `00` image info, `01` signature policy, `04` packages, `05` kernel-devel removal, `06` SELinux module, `07` branding, `10` binaries,
-  `17` services, `18` workarounds, `19` initramfs, `21` image identity, then `validate-repos.sh`, `final-cleanup.sh`, `20-tests.sh`.
+  `17` services, `18` workarounds, `19` initramfs, `21` image identity, then `validate-repos.sh`, `final-cleanup.sh`.
   Helpers: `install-packages.sh`, `install-binaries.sh`, `gen-schedulers.sh`.
 - `system_files/`: copied onto `/` (PAM, sysctl, firewalld, sudoers, dconf, Flatpak preinstall lists, niri configs, `ujust` recipes under
   `usr/share/ublue-os/just/`, helpers under `usr/share/octarine-os/`, units, the Cockpit Quadlet, the SELinux module source).
@@ -92,8 +92,8 @@ history, CI or branching internals. American English. No test reads the README.
 - **Initramfs and identity** (`19`, `21`): dracut runs with `--add ostree`, the plymouth watermark must be in the initramfs; `IMAGE_ID`,
   `IMAGE_VERSION` and `PRETTY_NAME` (`octarineOS (<version>)`, shown in the boot menu) are written AFTER dracut (dracut copies os-release into
   the initramfs). The version is `<YYYYMMDD>-<short sha>`, channel-neutral, also the OCI version label.
-- **Last**: `final-cleanup.sh` leaves nothing that `bootc container lint --fatal-warnings` objects to; `20-tests.sh` asserts the important
-  packages and units.
+- **Last**: `final-cleanup.sh` leaves nothing that `bootc container lint --fatal-warnings` objects to; there is no `20-tests.sh` any more (removed 2026-12-20: a fatal path outside the
+  smoke tiers; its protections are smoke warns).
 - Size guard: an image over 15 GiB fails. Disk: the `Check disk space` step runs the cleanup action only below 60 GiB free.
 
 ## Prebuilt binaries (octarine-bins)
@@ -126,7 +126,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   reuse (`plan_vanilla_reuse.py`) reuses an older image only when its two labels equal this run's digests (an image from before the labels is
   never reused: one build records them). `plan_promote.py` does not compare them: promoting retags the tested image as it is. The plan job
   resolves the images on every run that may build (also promotions); a failure there fails the plan.
-- `bump-pins.yml` (Monday 07:41 UTC, schedule runs from `main`): one job and one independent pull request per pin cut from `testing`; the only
+- `bump-pins.yml` (MANUAL since 2026-12-20, Kevin: no schedule; run `just bump-pins` or `just bump-pins true` for a dry run, which dispatches it on `testing`): one job and one independent pull request per pin cut from `testing`; the only
   pin left is chunkah (the brew and bins kinds and the `just brew-bump`/`just bins-bump` recipes were removed 2026-12-20). Actions are bumped by
   Dependabot (weekly, into `testing`, 7-day cooldown). Tool versions (cosign, just, gitleaks, zizmor), the runner label and keys change by hand.
   Details: archive "Pin bumps".
@@ -148,8 +148,8 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   the main ruleset used to require `Build dx and push image` and `Build gx and push image`; those checks no longer exist, so the ruleset must
   not name them or no promotion can merge (the hub applies rulesets). Agents may merge their own feature pull request into `testing` only when
   they are the merge owner the hub named; merging into `main` is the owner's.
-- **No builds on dev branches.** `build.yml` has no `pull_request` trigger; a feature branch gets only `test.yml` (jobs `test`, `plan-tests`,
-  `suite (<group>)`, `secrets`, `zizmor`). The image is built when the change lands on `testing` (push) and on `main` (promotion), on the
+- **No builds on dev branches.** `build.yml` has no `pull_request` trigger; a feature branch gets only `test.yml` (jobs `test`,
+  `suite (<group>)` (a static matrix of `image` and `recipes`; `sanity.py` fails when a `tests/<dir>` with shell suites is not in it), `secrets`, `zizmor`). The image is built when the change lands on `testing` (push) and on `main` (promotion), on the
   daily schedule (11:17 UTC, off the hour) and by manual dispatch. A dispatch from any other branch builds as validation only (nothing
   pushed or signed). A red build is fixed forward with a new branch.
 - **`build.yml` jobs.** `plan` (decides build, promote or nothing; docs-only pushes build nothing; a scheduled run skips while the base, brew and bins digests,
@@ -177,14 +177,26 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `main`, schedule or publish. NOT workflow YAML text, README or doc prose, comments, exact messages, file lists, version or digest
   literals. When such an assertion fails, delete or loosen it. Interactive recipes get a thin smoke only. Keep tests fast (`RETRY_DELAY=0`,
   no sleeps).
-- **Smoke test tiers** (`60-smoke/default-smoke.sh`, run inside the built image; since 2026-12-20, after the daily build of 2026-12-15 failed
-  on an exact `ID=fedora` and an extension the base had dropped). `check "<desc>" "<one quoted command string>"` is FATAL, `warn` prints
-  `WARN`, a `::warning::` annotation and never fails. The `Smoke test image` step copies the FAIL and WARN lines into the job summary. Rule:
-  FATAL only when the image cannot boot or update, locks the user out (sudo, polkit and PAM fallbacks, the pam_u2f module) or breaks the
-  signature policy; plus the critical packages (gdm, gnome-shell, mutter, pipewire, systemd, flatpak, distrobox, pam-u2f, the four compilers),
-  sudoers, firewalld, `just --summary`, `rpm-ostreed-automatic.timer`, IMAGE_ID, kernel and initramfs. Cosmetics and base drift (os-release
-  ID and VERSION_ID, extensions, dconf defaults, fish and niri files, vendor strings, scheduler and polkit file details, recipe lists,
-  VM packages, optional packages) are `warn`. When in doubt: FATAL if it could lock the user out or stop an update, else warn.
+- **Smoke test tiers** (`60-smoke/default-smoke.sh`, run inside the built image; tightened 2026-12-20, Kevin: "most smoke tests warnings only").
+  `check "<desc>" "<one quoted command string>"` is FATAL, `warn` prints `WARN`, a `::warning::` annotation and never fails. The `Smoke test
+  image` step copies the FAIL and WARN lines into the job summary. FATAL means ONLY what stops boot, update, login or signature verification:
+  a kernel and its initramfs, IMAGE_ID, the signature policy parses and covers this image (a `sigstoreSigned` entry for the image reference,
+  its `keyPath` file present, `registries.d/<org>-<name>.yaml` with `use-sigstore-attachments: true`), the sudo and polkit PAM password
+  fallbacks and the sudo wheel rule, the pam_u2f module file, sudoers and its fragment, `firewall-offline-cmd --check-config`,
+  `rpm-ostreed-automatic.timer` exists, and the packages gdm, gnome-shell, mutter, systemd. EVERYTHING else is a `warn` or is not checked
+  (other packages, compilers, os-release family and VERSION_ID, extensions, dconf, fish and niri files, vendor strings, scheduler, polkit,
+  Cockpit and brew details, recipe lists, VM packages, the initramfs watermark, `just --summary`); missing and wrong-vendor packages are ONE
+  aggregated warn each. The compiler smoke test and the scx kernel check in `build.yml` also only warn. Fatal outside the script: `bootc
+  container lint --fatal-warnings`, the strict install transaction, the Secure Boot kernel check, `check_version_neutral.py`, the size
+  limit, `validate-repos.sh` for repos that are neither Fedora nor ublue, `21-image-identity.sh`. A new check starts as `warn`; make it
+  fatal only if a failure would leave a machine that cannot boot, update, log in or verify signatures.
+  **Visibility** (2026-12-20): a failing `check`/`warn` prints the command's last 15 lines under the FAIL or WARN line, a fatal failure adds
+  `::error title=Smoke FATAL::`, PASS lines are printed at the end in one collapsed log group, and the `What changed` step of `build_push`
+  writes a table to the job summary (base index digest, brew and bins digests and version of this run next to the labels of the current `latest`;
+  the os-release NAME, ID and VERSION_ID are NOT recorded as image labels, so only this run's values show). `aggregate_result.py` (the required
+  check `Build and push image`) names the failed job and step and quotes the first `::error::` annotation of the run (`ci.run_summary`, needs
+  `actions: read` and `checks: read`); `cosign_check.py` exits 6 when `cosign` is not installed (checked first, no retries); the
+  `ci-failure-default` issue links the failed job and quotes the cause and the number of warnings.
   `tests/image/smoke-helpers.sh` sources the helper block between the `# --- helpers begin/end` markers.
 
 ## Rules
@@ -234,9 +246,22 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `usr/share/ublue-os/distrobox/*.ini|.conf`: `dev-toolbox`, `gaming`, `rocm`), `switch-image` (channels `latest` and `testing` of the one
   image, `--list`, enforced signature policy, warns about a pending kernel-argument change), `luks-tpm-unlock`, `sensors-setup`,
   `hardware-setup` (checklist of steps, each hidden without its hardware: sensors, AMD GPU/LACT/kargs/CPU gaming, rocm and its export,
-  secure-boot, tpm-luks, fido-key, iommu, wake-on-lan), `scheduler`, `wake-on-lan`, `device-access`, `virthost-setup`, `toggle-updates`,
+  secure-boot, tpm-luks, fido-key, iommu, wake-on-lan), `scheduler`, `wake-on-lan`, `device-access`, `windows-dualboot`, `virthost-setup`, `toggle-updates`,
   `update`, `toggle-motd`. `gaming-setup` still has a `gamescope-session` step and `native_steam` detection written for the gx image (it
-  reports "skipped" without the gx defaults file); they are candidates for removal. Per-recipe pitfalls: archive sections of the same names.
+  reports "skipped" without the gx defaults file); they are candidates for removal.
+- **`windows-dualboot`** (added 2026-12-20; `60-custom.just` calls `lib/windows-dualboot.sh`; test `tests/recipes/windows-dualboot.sh`). The image
+  boots GRUB through bootupd with a static `/boot/grub2/grub.cfg` (no `/etc/default/grub`, no `grub2-mkconfig`) that sources `custom.cfg` near its
+  end, so the recipe keeps ONE managed block (`# BEGIN/# END octarine windows-dualboot`: `set timeout=N` and a chain-loading `menuentry` for
+  `\EFI\Microsoft\Boot\bootmgfw.efi`) in `/boot/grub2/custom.cfg`; other lines are kept, an existing block is replaced in place, a timestamped
+  backup is kept. Default is a report; `--apply`, `--remove`, `--timeout N|keep`, `--esp DEV`, `--force`. Everything, the report included, runs in
+  ONE root call (the script re-runs itself with `sudo bash <file> --as-root`; mounting the candidate ESPs needs root). It mounts every GPT ESP except
+  the one at `/boot/efi` read-only/noexec/nosuid/nodev in a temp dir, requires exactly one with the boot manager, takes the FAT UUID from `lsblk`
+  (lower-cased, GRUB prints FAT UUIDs in lower case; inference), and uses `os-prober` only as an informational second opinion. `/boot` is a
+  read-only mount: it is remounted rw only for the write, an EXIT/INT/TERM trap remounts ro, and the file is read back and compared. It refuses
+  without UEFI, without `grub.cfg` (systemd-boot or composefs), when `grub.cfg` never reads `custom.cfg`, with unbalanced markers, and when a
+  Windows entry of the user's own already sits outside the block (`--force` overrides). Never runs `grub2-mkconfig`/`grub2-install`, never touches
+  bootupd or the Linux ESP. A one-line `printf | sudo tee` of this file failed silently twice on the owner's machine, hence the single root script
+  and the read-back. Not verified: a real boot through the entry (BitLocker may ask for the recovery key once). Per-recipe pitfalls: archive sections of the same names.
 
 ## Defaults that deviate from stock Fedora
 

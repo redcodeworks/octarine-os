@@ -296,3 +296,69 @@ def epoch(iso: str) -> int:
     """
     d = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", iso.strip()))
     return int((d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp())
+
+
+def summarize_run(jobs, annotations_of):
+    """What went wrong in a workflow run, from its jobs and their annotations.
+
+    Receives the jobs of the run (objects with `id`, `name`, `html_url`, `conclusion`
+    and `steps`, each step with `name` and `conclusion`) and a function that returns
+    the annotations of a job id (objects with `annotation_level` and `message`).
+    Returns a dict: `job`, `step`, `url` (the first failed job, its first failed step
+    and its page), `error` (the first `failure` annotation of that job, or ""),
+    `warnings` (the number of `warning` annotations of the whole run). `job` is "" when
+    no job failed.
+    """
+    out = {"job": "", "step": "", "url": "", "error": "", "warnings": 0}
+
+    # every job that ran may carry annotations; skipped jobs have none
+    for job in jobs:
+        # a skipped job never ran: no annotations to read
+        if job.conclusion == "skipped":
+            continue
+        found = annotations_of(job.id)
+        out["warnings"] += sum(1 for a in found if a.annotation_level == "warning")
+        # the first failed job is the cause the rest follows from
+        if job.conclusion == "failure" and not out["job"]:
+            out["job"] = job.name
+            out["url"] = getattr(job, "html_url", "") or ""
+            out["step"] = next(
+                (s.name for s in job.steps or [] if s.conclusion == "failure"),
+                "(no step)",
+            )
+            out["error"] = next(
+                (a.message for a in found if a.annotation_level == "failure"), ""
+            )
+    return out
+
+
+def run_summary(repository: str, run_id: str) -> dict | None:
+    """`summarize_run` of a real run (GITHUB_REPOSITORY and GITHUB_RUN_ID values), read
+    with the token of the environment (permissions actions: read and checks: read).
+
+    Best effort: returns None when the token or ids are missing or the API cannot be
+    read, so a failure report is never hidden by a problem in this helper.
+    """
+    # outside a run (the tests) there is nothing to ask
+    if not (
+        repository
+        and run_id
+        and (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
+    ):
+        return None
+    owner, name = repository.split("/")
+    try:
+        gh = github()  # keep the client: gh.rest only holds a weak reference to it
+        rest = gh.rest
+        jobs = rest.actions.list_jobs_for_workflow_run(
+            owner, name, int(run_id), per_page=100
+        ).parsed_data.jobs
+        return summarize_run(
+            jobs,
+            lambda job_id: rest.checks.list_annotations(
+                owner, name, job_id, per_page=100
+            ).parsed_data,
+        )
+    except Exception as e:  # noqa: BLE001 - best effort, see the docstring
+        log.warning(f"could not read the jobs of the run: {text(str(e), 120)}")
+        return None
