@@ -99,16 +99,12 @@ warn "scheduler units: the template and the polkit rule ship, the helpers and th
 warn "no scheduler is enabled or started by the image (preset disables, no wants link)" "grep -qx \"disable scx@\\*.service\" /usr/lib/systemd/system-preset/00-octarine-scx.preset && ! ls /etc/systemd/system/*.wants/ 2>/dev/null | grep -q ^scx@"
 warn "ghostty: installed with its desktop file, an icon the hicolor cache lists and a working --version" "test -x /usr/bin/ghostty && test -f /usr/share/applications/com.mitchellh.ghostty.desktop && test -f /usr/share/icons/hicolor/256x256/apps/com.mitchellh.ghostty.png && grep -aq com.mitchellh.ghostty /usr/share/icons/hicolor/icon-theme.cache && /usr/bin/ghostty --version >/dev/null"
 warn "source and build records ship for every binary component" "for i in scx extest ghostty; do test -s /usr/share/licenses/octarine-binaries/\$i/SOURCE && test -s /usr/share/licenses/octarine-binaries/\$i/BUILDINFO || exit 1; done"
-# Sunshine (octarine-bins component; installed only when the binaries image carries it, so its license directory is the marker). A missing
-# capability breaks KMS capture only, a missing file breaks game streaming only, neither stops boot or updates.
-if test -d /usr/share/licenses/octarine-binaries/sunshine; then
-	warn "sunshine: binary, user unit, udev rules, modules-load file and file capabilities (cap_sys_admin, cap_sys_nice) are installed" "test -x /usr/bin/sunshine && test -f /usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service && test -f /usr/lib/udev/rules.d/60-sunshine.rules && test -f /usr/lib/modules-load.d/60-sunshine.conf && getcap /usr/bin/sunshine | grep cap_sys_admin | grep -q cap_sys_nice"
-else
-	echo "INFO sunshine not in the binaries image (installed once octarine-bins promotes it)"
-fi
+# Streaming hosts (the Sunshine Flatpak, Steam Remote Play): uinput access, the uhid module and the virtual-gamepad device rules are image files of our own
+warn "streaming input files exist (udev rules for uinput, uhid and virtual gamepads, modules-load uhid)" "test -s /usr/lib/udev/rules.d/60-octarine-streaming-input.rules && grep -qx uhid /usr/lib/modules-load.d/60-octarine-streaming-input.conf"
 echo "== binaries components skipped (octarine-bins ships them, this image has no reader yet; absent is good)"
 cat /usr/share/octarine-os/binaries-skipped 2>/dev/null || true
-warn "no octarine-bins component was skipped as unknown ($(cat /usr/share/octarine-os/binaries-skipped 2>/dev/null | tr '\n' ' ')): add its reader to install-binaries.sh" "! test -s /usr/share/octarine-os/binaries-skipped"
+# sunshine is skipped on purpose (2026-12-20: the Flatpak is used, the image installs no native Sunshine), so it does not count
+warn "no octarine-bins component was skipped as unknown ($(cat /usr/share/octarine-os/binaries-skipped 2>/dev/null | tr '\n' ' ')): add its reader to install-binaries.sh" "! grep -vx sunshine /usr/share/octarine-os/binaries-skipped"
 
 # ---- Services
 # pcp is an optional package: its units are enabled only when it is installed

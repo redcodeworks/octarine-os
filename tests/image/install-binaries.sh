@@ -144,80 +144,18 @@ echo newthing >"$empty/COMPONENTS"
 rc=$?
 check "an empty required list also skips a component it does not know" bash -c "[ $rc = 0 ] && grep -q 'does not install yet' '$root/run' && [ \"\$(cat '$dest/usr/share/octarine-os/binaries-skipped')\" = newthing ]"
 
-# ---- sunshine: a fixture tree in the documented layout; setcap and getcap are stubs that record the call (no root, no xattr support needed)
-add_sunshine() { # image dir
-	local r=$1/sunshine/root/usr
-	mkdir -p "$r/bin" "$r/lib/systemd/user" "$r/lib/udev/rules.d" "$r/lib/modules-load.d" "$r/share/sunshine" "$1/sunshine/LICENSES"
-	cp /bin/true "$r/bin/sunshine"
-	echo unit >"$r/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service"
-	echo rules >"$r/lib/udev/rules.d/60-sunshine.rules"
-	echo uhid >"$r/lib/modules-load.d/60-sunshine.conf"
-	echo '{}' >"$r/share/sunshine/apps.json"
-	(cd "$1/sunshine/root" && find usr \( -type f -o -type l \) | sort) >"$1/sunshine/FILES"
-	echo GPL-3.0 >"$1/sunshine/LICENSES/sunshine-LICENSE"
-	echo src >"$1/sunshine/SOURCE"
-	echo build >"$1/sunshine/BUILDINFO"
-	printf 'sunshine\n' >>"$1/COMPONENTS"
-}
-printf '#!/bin/sh\necho "$@" >"$(dirname "$0")/setcap.args"\n' >"$root/fake-setcap"
-printf '#!/bin/sh\ncat "$(dirname "$0")/setcap.args" >/dev/null 2>&1 && echo "$1 cap_sys_nice,cap_sys_admin=p"\n' >"$root/fake-getcap"
-printf '#!/bin/sh\nexit 0\n' >"$root/fake-ldd-ok"
-printf '#!/bin/sh\necho "\tlibminiupnpc.so.21 => not found"\n' >"$root/fake-ldd-missing"
-chmod +x "$root/fake-setcap" "$root/fake-getcap" "$root/fake-ldd-ok" "$root/fake-ldd-missing"
-sinst() { # extra env assignments as arguments
-	rm -rf "$dest" "$root/setcap.args"
-	mkdir -p "$dest/usr/share/terminfo/x"
-	echo base >"$dest/usr/share/terminfo/x/xterm-ghostty"
-	(env BINARIES_SETCAP="$root/fake-setcap" BINARIES_GETCAP="$root/fake-getcap" BINARIES_ROOT="$img" DESTDIR="$dest" "$@" bash "$here/build_files/install-binaries.sh") >"$root/run" 2>&1
-	rc=$?
-}
+# ---- sunshine: octarine-bins may still ship it, but this installer has no reader for it any more (2026-12-20): it is skipped, not installed, not a failure
 mk_image "$img"
-add_sunshine "$img"
-sinst
-check "sunshine: the tree is installed (binary, user unit, udev rules, modules-load file, share files)" bash -c "[ $rc = 0 ] && test -x '$dest/usr/bin/sunshine' && test -f '$dest/usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service' && test -f '$dest/usr/lib/udev/rules.d/60-sunshine.rules' && test -f '$dest/usr/lib/modules-load.d/60-sunshine.conf' && test -f '$dest/usr/share/sunshine/apps.json'"
-check "sunshine: license, source and build record go to the licenses directory" bash -c "d='$dest/usr/share/licenses/octarine-binaries/sunshine'; test -f \$d/sunshine-LICENSE && test -f \$d/SOURCE && test -f \$d/BUILDINFO"
-check "sunshine: setcap runs on the installed binary with cap_sys_admin and cap_sys_nice (permitted)" bash -c "grep -qx 'cap_sys_admin,cap_sys_nice+p $dest/usr/bin/sunshine' '$root/setcap.args'"
-check "sunshine: the user unit is installed but not enabled (no wants symlink)" bash -c "! find '$dest' -path '*wants*' | grep -q ."
-check "sunshine: the other components are unaffected" bash -c "test -x '$dest/usr/bin/ghostty' && test -x '$dest/usr/bin/scx_rusty'"
-mk_image "$img"
-sinst
-check "sunshine absent from COMPONENTS: nothing happens, no failure, no sunshine file" bash -c "[ $rc = 0 ] && ! test -e '$dest/usr/bin/sunshine' && ! test -e '$root/setcap.args' && ! test -e '$dest/usr/share/licenses/octarine-binaries/sunshine'"
-mk_image "$img"
-add_sunshine "$img"
-sinst BINARIES_SETCAP=/bin/false
-check "sunshine: a failing setcap fails the build" bash -c "[ $rc != 0 ] && grep -q 'setcap failed' '$root/run'"
-mk_image "$img"
-add_sunshine "$img"
-printf '#!/bin/sh\necho "$1"\n' >"$root/fake-getcap-empty"
-chmod +x "$root/fake-getcap-empty"
-sinst BINARIES_GETCAP="$root/fake-getcap-empty"
-check "sunshine: a binary without the capabilities after setcap fails the build" bash -c "[ $rc != 0 ] && grep -q 'no file capabilities' '$root/run'"
-mk_image "$img"
-add_sunshine "$img"
-echo usr/share/sunshine/ghost >>"$img/sunshine/FILES"
-sinst
-check "sunshine: a FILES entry that is not in the tree fails" bash -c "[ $rc != 0 ] && grep -q 'not in the image' '$root/run'"
-mk_image "$img"
-add_sunshine "$img"
-rm -rf "$dest"
-mkdir -p "$dest/usr/lib/udev/rules.d"
-echo base >"$dest/usr/lib/udev/rules.d/60-sunshine.rules"
-(BINARIES_SETCAP="$root/fake-setcap" BINARIES_GETCAP="$root/fake-getcap" BINARIES_ROOT="$img" DESTDIR="$dest" bash "$here/build_files/install-binaries.sh") >"$root/run" 2>&1
-rc=$?
-check "sunshine: a file the image already has is a conflict and fails the build" bash -c "[ $rc != 0 ] && grep -q 'sunshine would overwrite usr/lib/udev/rules.d/60-sunshine.rules' '$root/run'"
-mk_image "$img"
-add_sunshine "$img"
-sinst BINARIES_CHECK_NEEDED=1 BINARIES_LDD="$root/fake-ldd-missing"
-check "sunshine: a library the image lacks fails the build (ldd check)" bash -c "[ $rc != 0 ] && grep -q 'libminiupnpc.so.21 => not found' '$root/run' && grep -q 'component sunshine needs shared libraries' '$root/run'"
-sinst BINARIES_CHECK_NEEDED=1 BINARIES_LDD="$root/fake-ldd-ok"
-check "sunshine: with every library found the ldd check passes" bash -c "[ $rc = 0 ] && grep -q 'runtime libraries of sunshine: all found' '$root/run'"
-mk_image "$img"
-add_sunshine "$img"
-sinst BINARIES_REQUIRED="scx extest ghostty sunshine"
-check "sunshine can be named in the required list (the later switch)" bash -c "[ $rc = 0 ]"
-mk_image "$img"
-sinst BINARIES_REQUIRED="scx extest ghostty sunshine"
-check "sunshine in the required list but absent from the image fails" bash -c "[ $rc != 0 ] && grep -q 'required component sunshine' '$root/run'"
+mkdir -p "$img/sunshine/root/usr/bin" "$img/sunshine/LICENSES"
+cp /bin/true "$img/sunshine/root/usr/bin/sunshine"
+echo usr/bin/sunshine >"$img/sunshine/FILES"
+echo GPL-3.0 >"$img/sunshine/LICENSES/sunshine-LICENSE"
+echo src >"$img/sunshine/SOURCE"
+echo build >"$img/sunshine/BUILDINFO"
+printf 'sunshine\n' >>"$img/COMPONENTS"
+inst
+check "a sunshine component in the binaries image installs nothing and the build succeeds" bash -c "[ $rc = 0 ] && ! test -e '$dest/usr/bin/sunshine' && ! test -e '$dest/usr/share/licenses/octarine-binaries/sunshine' && grep -qx sunshine '$dest/usr/share/octarine-os/binaries-skipped' && grep -q 'sunshine that this image does not install' '$root/run'"
+check "the other components are unaffected by a skipped sunshine" bash -c "test -x '$dest/usr/bin/ghostty' && test -x '$dest/usr/bin/scx_rusty'"
 
 echo
 echo "passed: $pass, failed: $failn"
