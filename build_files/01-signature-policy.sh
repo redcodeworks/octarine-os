@@ -10,20 +10,24 @@ set -eoux pipefail
 # makes `bootc switch --enforce-container-sigpolicy` and the updates of a machine on this image check the signature. (Until 2026-12-20 the
 # policy also named the dx, gx, NVIDIA and dx-gx repositories so a machine could switch between the variants; those images no longer exist
 # and a machine on an old image keeps its own policy.)
-if [[ -n "${IMAGE_ORG:-}" && -n "${IMAGE_NAME:-}" && -f /ctx/cosign.pub ]]; then
+# SIGPOLICY_ROOT (empty in the build) prefixes the /etc paths written here and SIGPOLICY_COSIGN_PUB names the key source: tests/image/signature-policy.sh
+# runs this script against a temp directory. The keyPath INSIDE the policy stays the real /etc/pki/containers path.
+root="${SIGPOLICY_ROOT:-}"
+cosign_pub="${SIGPOLICY_COSIGN_PUB:-/ctx/cosign.pub}"
+if [[ -n "${IMAGE_ORG:-}" && -n "${IMAGE_NAME:-}" && -f "${cosign_pub}" ]]; then
 	org="${IMAGE_ORG,,}"
 	name="${IMAGE_NAME,,}"
 	ref="ghcr.io/${org}/${name}"
 	key="/etc/pki/containers/${org}-${name}.pub"
-	install -Dm644 /ctx/cosign.pub "${key}"
+	install -Dm644 "${cosign_pub}" "${root}${key}"
+	mkdir -p "${root}/etc/containers/registries.d"
 	printf 'docker:\n  ghcr.io/%s:\n    use-sigstore-attachments: true\n' "${org}" \
-		>"/etc/containers/registries.d/${org}-${name}.yaml"
-	python3 - "${key}" "${ref}" <<'PY'
+		>"${root}/etc/containers/registries.d/${org}-${name}.yaml"
+	python3 - "${key}" "${ref}" "${root}/etc/containers/policy.json" <<'PY'
 import json
 import sys
 
-key, refs = sys.argv[1], sys.argv[2:]
-path = "/etc/containers/policy.json"
+key, ref, path = sys.argv[1], sys.argv[2], sys.argv[3]
 policy = json.load(open(path))
 scopes = policy["transports"]["docker"]
 catch_all = scopes.pop("", None)
