@@ -4,7 +4,9 @@ jobs before it.
 
 Environment: PLAN, BUILD, PROMOTE, SIGN (job results: success, failure, cancelled,
 skipped), BUILD_WANTED, PROMOTE_WANTED (plan outputs), PUBLISH (build_push output
-`publish`). Exit 0 = pass. It means: planned, built (or promoted, or docs-only skipped)
+`publish`). Optional, for the failure text: GH_TOKEN (actions: read, checks: read),
+GITHUB_REPOSITORY and GITHUB_RUN_ID; a failure then names the failed job and step of this
+run and quotes the first error annotation. Exit 0 = pass. It means: planned, built (or promoted, or docs-only skipped)
 and, when anything was published, signed and verified. A skipped sign job is fine only
 when nothing was published.
 """
@@ -20,12 +22,33 @@ import ci  # noqa: E402
 env = os.environ.get
 
 
+def failure_details():
+    """The failed job, step and first error annotation of THIS run, as one sentence.
+
+    Reads GH_TOKEN (or GITHUB_TOKEN), GITHUB_REPOSITORY and GITHUB_RUN_ID; returns ""
+    when they are missing or the API cannot be read, so the original failure is never
+    hidden by a problem in this helper.
+    """
+    info = ci.run_summary(env("GITHUB_REPOSITORY", ""), env("GITHUB_RUN_ID", ""))
+    # nothing failed (or nothing could be read): say nothing extra
+    if not info or not info["job"]:
+        return ""
+    text = f"Failed job: '{info['job']}', step: '{info['step']}'."
+    # quote the job's own first ::error:: annotation when it left one
+    if info["error"]:
+        text += f" First error annotation: {ci.text(info['error'], 400)}"
+    return text
+
+
 def fail(message):
     """Log an error and fail the aggregate job.
 
-    Receives the message; logs it as an error and exits 1 through SystemExit.
+    Receives the message; logs it as an error, followed by the failed job, step and
+    first error annotation of the run when they can be read, and exits 1 through
+    SystemExit.
     """
-    ci.log.error(message)
+    details = failure_details()
+    ci.log.error(f"{message}. {details}" if details else message)
     raise SystemExit(1)
 
 

@@ -14,6 +14,7 @@ registry must never silently mean that.
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -31,6 +32,10 @@ class ReadError(Exception):
 
 class NotVerified(Exception):
     pass
+
+
+class MissingTool(Exception):
+    """A program the call needs is not installed (not a registry problem: never retried)."""
 
 
 ABSENT = re.compile(
@@ -122,12 +127,20 @@ def settled(image, tag, want):
     read_back()
 
 
-@ci.retry(on=(ReadError,), attempts=5)
-def cosign_check(args):
-    """`cosign verify <args>`: returns when verified, raises NotVerified at once (cosign
-    said the signature is missing or wrong) or ReadError after the retries (it could not
-    complete, or the image or tag is not visible yet: 5 tries, 5 to 20 s apart).
+def require_cosign():
+    """Raise MissingTool when `cosign` is not on PATH, so a missing tool reads as a
+    missing tool and not as five registry retries.
     """
+    if shutil.which("cosign") is None:
+        raise MissingTool(
+            "cosign is not installed on this runner (command not found), so nothing was "
+            "verified: the job lacks its cosign setup step"
+        )
+
+
+@ci.retry(on=(ReadError,), attempts=5)
+def _cosign_verify(args):
+    """One `cosign verify <args>` under the retry of read errors (see cosign_check)."""
     proc = ci.run(["cosign", "verify", *args], capture=True)
 
     # exit 0 means the signature verified
@@ -141,6 +154,16 @@ def cosign_check(args):
     raise ReadError(
         f"could not complete the verification (a read error, NOT a bad signature): {ci.text(err)}"
     )
+
+
+def cosign_check(args):
+    """`cosign verify <args>`: returns when verified, raises MissingTool at once when
+    cosign is not installed, NotVerified at once (cosign said the signature is missing
+    or wrong) or ReadError after the retries (it could not complete, or the image or tag
+    is not visible yet: 5 tries, 5 to 20 s apart).
+    """
+    require_cosign()
+    return _cosign_verify(args)
 
 
 def write(cmd, quiet=False):
@@ -221,13 +244,21 @@ def sign(reference):
 
 
 @ci.retry(on=(ReadError, NotVerified), attempts=5)
+def _cosign_verify_fresh(args):
+    """One verification of a fresh write under the retry of read errors and of a
+    missing signature (see cosign_check_fresh).
+    """
+    return _cosign_verify.__wrapped__(args)
+
+
 def cosign_check_fresh(args):
     """`cosign verify` of something written seconds ago (a signature just made, a tag
     just copied): the registry may not show it yet, so "no signatures found" is retried
     too (5 tries, 5 to 20 s apart) before it counts as NotVerified. A wrong signature
-    fails the same way, only later.
+    fails the same way, only later. A missing cosign raises MissingTool at once.
     """
-    return cosign_check.__wrapped__(args)
+    require_cosign()
+    return _cosign_verify_fresh(args)
 
 
 def labels(config: bytes) -> dict:

@@ -82,6 +82,16 @@ def test_cosign_that_cannot_complete_is_a_read_error_after_five_tries(
     assert calls(fakes) == 5
 
 
+def test_a_missing_cosign_is_named_and_not_retried(fakes, monkeypatch):
+    """No cosign on PATH reads as a missing tool, at once, not as five read errors."""
+    monkeypatch.setenv("PATH", "/nonexistent")
+
+    # both entry points check the tool first
+    for check in (registry.cosign_check, registry.cosign_check_fresh):
+        with pytest.raises(registry.MissingTool, match="not installed"):
+            check(["--key", "k", "x"])
+
+
 def test_cosign_flaky_then_verified(fakes, monkeypatch):
     """A flaky cosign that verifies on a later try passes."""
     monkeypatch.setenv("COSIGN_MODE", "flaky")
