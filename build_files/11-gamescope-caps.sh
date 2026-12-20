@@ -2,7 +2,7 @@
 # Our own step (Bluefin has no file for it): CAP_SYS_NICE for the HOST gamescope, so it can raise its own scheduling priority (without it gamescope prints
 # "No CAP_SYS_NICE, falling back to regular-priority compute and threads"). /usr is read-only on a running machine, so the file capability can only be set
 # here. gamescope is an OPTIONAL package (packages/default/optional-fedora.txt): when /usr/bin/gamescope is not there, nothing happens. When it is there, a
-# failed setcap or a capability that is not visible afterwards FAILS the build (the same policy as sunshine in install-binaries.sh); the capability survives the
+# failed setcap or a capability that is not visible afterwards FAILS the build; the capability survives the
 # rest of the build, the rechunk and the update (file capabilities are xattrs, which podman, chunkah and ostree keep).
 # GAMESCOPE_BIN, GAMESCOPE_SETCAP and GAMESCOPE_GETCAP replace the file and the tools (tests/image/gamescope-caps.sh).
 

@@ -58,7 +58,7 @@ Added by this image:
 **Hardening and defaults**
 - sshd hardening: no root login, no X11 or TCP forwarding
 - Kernel and network tuning: ptrace scope, restricted kernel pointers, SysRq, BBR, a higher `vm.max_map_count`, zram swap tuning
-- Firewall zone with named services (Sunshine, Steam streaming, GSConnect, Tailscale)
+- Firewall zone with named services (Sunshine Flatpak ports, Steam streaming, GSConnect, Tailscale)
 - Security-key (YubiKey) touch for sudo and polkit; 30-minute sudo timeout
 - Signed images: the build verifies the base image, and updates are signature-checked after the second switch (Install, step 3)
 

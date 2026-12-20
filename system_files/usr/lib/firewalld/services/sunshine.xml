@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <service>
   <short>Sunshine</short>
-  <description>Sunshine is a self-hosted game stream host for Moonlight: HTTPS 47984, HTTP 47989, web UI 47990, RTSP 48010 (TCP), video 47998, control 47999, audio 48000 (UDP). The zone FedoraWorkstation names this service; it opens nothing while Sunshine is not running.</description>
+  <description>Sunshine (the Flathub Flatpak) is a self-hosted game stream host for Moonlight: HTTPS 47984, HTTP 47989, web UI 47990, RTSP 48010 (TCP), video 47998, control 47999, audio 48000 (UDP). The zone FedoraWorkstation names this service; it opens nothing while Sunshine is not running; the image does not ship Sunshine itself.</description>
   <port port="47984" protocol="tcp"/>
   <port port="47989" protocol="tcp"/>
   <port port="47990" protocol="tcp"/>
