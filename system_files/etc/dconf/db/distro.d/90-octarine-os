@@ -10,6 +10,15 @@ enable-hot-corners=false
 # Minimize and maximize buttons next to close (stock GNOME shows only close). A button-layout the user has set wins.
 button-layout='appmenu:minimize,maximize,close'
 
+[org/gnome/desktop/session]
+# 45 minutes of inactivity until the screen blanks (stock GNOME: 5 minutes).
+idle-delay=uint32 2700
+
+[org/gnome/desktop/screensaver]
+# The screen locks the moment it blanks, so the lock comes after the same 45 minutes.
+lock-enabled=true
+lock-delay=uint32 0
+
 [org/gnome/shell]
 # Replaces the packaged default list. The base became Fedora Remix (generic logos) on 2026-12-15 and no longer ships the
 # background-logo extension, so it is not listed. The two listed

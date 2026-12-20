@@ -186,6 +186,7 @@ warn "dev-toolbox settings" "grep -q ^TOOLS= /usr/share/ublue-os/distrobox/dev-t
 warn "dconf profile lists the distro database" "grep -qx system-db:distro /etc/dconf/profile/user"
 warn "dconf distro database holds the enabled extensions (dconf update ran over our keyfile)" "grep -aq enabled-extensions /etc/dconf/db/distro"
 warn "every extension enabled by default is shipped (directory in the image), or the build recorded a missing optional package" "for u in \$(grep ^enabled-extensions= /etc/dconf/db/distro.d/90-octarine-os | grep -o \"[A-Za-z0-9._-]*@[A-Za-z0-9._-]*\"); do test -d /usr/share/gnome-shell/extensions/\$u || test -s /usr/share/octarine-os/optional-packages-missing || exit 1; done"
+warn "dconf distro database holds the 45-minute idle and lock defaults, and the motd skips root" "grep -aq idle-delay /etc/dconf/db/distro && grep -aq lock-delay /etc/dconf/db/distro && grep -q 'id -u' /usr/libexec/octarine-os/motd"
 warn "the fastfetch default configuration parses as JSON once the full-line // comments are removed" "grep -vE '^[[:space:]]*//' /etc/xdg/fastfetch/config.jsonc | jq -e ."
 for f in /usr/share/fish/vendor_conf.d/octarine-os-*.fish /usr/share/fish/vendor_functions.d/y.fish; do
 	warn "fish accepts $f" "fish --no-execute $f"
