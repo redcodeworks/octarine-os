@@ -2,7 +2,7 @@
 # Runs the REAL build_files/install-binaries.sh against a small fixture in the documented octarine-bins layout. The writer of that layout is another
 # repository (octarine-bins builds the image; the contract is mirrored in its CLAUDE.md, section "The image layout"): /binaries/<name>/ per component,
 # COMPONENTS (names, one per line), LICENSES/, SOURCE and BUILDINFO, scx/schedulers.tsv (four tab separated fields), ghostty/FILES. The fixture lives here,
-# so a layout change in octarine-bins must be accepted by the installer first (reader first) and this fixture then follows it.
+# so a layout change of a known component goes through this installer and this fixture; a NEW component is skipped with a warning until a reader is added.
 # Needs: bash, awk, tar. Run: tests/image/install-binaries.sh
 set -uo pipefail
 here=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
@@ -75,8 +75,32 @@ check "a required component missing from COMPONENTS fails" bash -c "[ $rc != 0 ]
 mk_image "$img"
 printf 'scx\nextest\nghostty\nnewthing\n' >"$img/COMPONENTS"
 mkdir "$img/newthing"
+echo secret >"$img/newthing/payload"
 inst
-check "a component the installer does not know fails (reader first)" bash -c "[ $rc != 0 ] && grep -q 'does not know' '$root/run'"
+check "an unknown component is skipped with a warning and the build passes" bash -c "[ $rc = 0 ] && grep -q '::warning::octarine-bins ships component newthing that this image does not install yet' '$root/run'"
+check "the skipped file lists the unknown component" bash -c "[ \"\$(cat '$dest/usr/share/octarine-os/binaries-skipped')\" = newthing ]"
+check "nothing of a skipped component is in the image tree" bash -c "! find '$dest' -name 'newthing*' -o -name payload | grep -q ."
+check "the known components are still installed next to a skipped one" bash -c "test -x '$dest/usr/bin/ghostty' && test -x '$dest/usr/bin/scx_rusty'"
+mk_image "$img"
+inst
+check "no skipped file when nothing was skipped" bash -c "[ $rc = 0 ] && ! test -e '$dest/usr/share/octarine-os/binaries-skipped'"
+# an image whose only component is unknown and holds a real ELF file that ldd (replaced by a stub that reports a missing library) would reject
+only="$root/only"
+rm -rf "$only" "$dest"
+mkdir -p "$only/newthing/bin" "$only/LICENSES" "$dest"
+cp /bin/true "$only/newthing/bin/tool"
+echo newthing >"$only/COMPONENTS"
+printf '#!/bin/sh\necho "\tlibmissing.so.1 => not found"\n' >"$root/fake-ldd"
+chmod +x "$root/fake-ldd"
+(BINARIES_REQUIRED="" BINARIES_CHECK_NEEDED=1 BINARIES_LDD="$root/fake-ldd" BINARIES_ROOT="$only" DESTDIR="$dest" bash "$here/build_files/install-binaries.sh") >"$root/run" 2>&1
+rc=$?
+check "the ELF files of a skipped component are not ldd-checked (the build passes, nothing installed)" bash -c "[ $rc = 0 ] && ! grep -q 'not found' '$root/run' && ! test -e '$dest/usr/bin/tool' && grep -qx newthing '$dest/usr/share/octarine-os/binaries-skipped'"
+for badname in '../etc' 'a b' 'x;y' '$(id)'; do
+	mk_image "$img"
+	printf 'scx\nextest\nghostty\n%s\n' "$badname" >"$img/COMPONENTS"
+	inst
+	check "a malicious component name (${badname}) fails" bash -c "[ $rc != 0 ] && grep -q 'invalid component name' '$root/run'"
+done
 mk_image "$img"
 mkdir -p "$dest"
 echo x >"$img/scx/bin/scx_unlisted"
@@ -118,7 +142,7 @@ mkdir -p "$empty/newthing"
 echo newthing >"$empty/COMPONENTS"
 (BINARIES_REQUIRED="" BINARIES_ROOT="$empty" DESTDIR="$dest" bash "$here/build_files/install-binaries.sh") >"$root/run" 2>&1
 rc=$?
-check "an empty required list still refuses a component it does not know (reader first)" bash -c "[ $rc != 0 ] && grep -q 'does not know' '$root/run'"
+check "an empty required list also skips a component it does not know" bash -c "[ $rc = 0 ] && grep -q 'does not install yet' '$root/run' && [ \"\$(cat '$dest/usr/share/octarine-os/binaries-skipped')\" = newthing ]"
 
 echo
 echo "passed: $pass, failed: $failn"

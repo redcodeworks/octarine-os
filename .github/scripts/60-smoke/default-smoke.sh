@@ -119,6 +119,9 @@ warn "Just Perfection, ddterm and Freon are not shipped (packages and extension 
 echo "== optional packages missing (written by the octarine-bins installer through build.sh, empty is good)"
 cat /usr/share/octarine-os/optional-packages-missing 2>/dev/null || true
 warn "optional-packages-missing file exists" "test -f /usr/share/octarine-os/optional-packages-missing"
+echo "== binaries components skipped (octarine-bins ships them, this image has no reader yet; absent is good)"
+cat /usr/share/octarine-os/binaries-skipped 2>/dev/null || true
+warn "no octarine-bins component was skipped as unknown ($(tr '\n' ' ' </usr/share/octarine-os/binaries-skipped 2>/dev/null)): add its reader to install-binaries.sh" "! test -s /usr/share/octarine-os/binaries-skipped"
 warn "zsh login files source /etc/profile (brew.sh relies on it)" "grep -q /etc/profile /etc/zprofile"
 warn "skel zshrc" "test -s /etc/skel/.zshrc"
 check "sudo keeps a wheel rule" "grep -qE \"^%wheel[[:space:]]\" /etc/sudoers"
