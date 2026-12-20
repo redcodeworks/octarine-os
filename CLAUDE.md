@@ -104,7 +104,7 @@ The scx schedulers, the extest libraries and Ghostty are built, signed and promo
 images" below). `install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
 libraries in THIS image (`ldd`; 32-bit extest needs only libc-level libraries) and records licenses and sources under
 `/usr/share/licenses/octarine-binaries/`. `gen-schedulers.sh` generates the scheduler registry, `scx@` units and polkit rule from the manifest;
-nothing is enabled (preset says disable). A layout change in octarine-bins must be accepted by the installer here first (reader first), because the next build takes whatever `latest` is. Tests: `tests/image/install-binaries.sh`,
+nothing is enabled (preset says disable). Components: a KNOWN one (an `install_<name>` function) is strict (the `required` list scx, extest, ghostty must be present, a broken one fails the build); an UNKNOWN one in `/binaries/COMPONENTS` is skipped, not installed, not ldd-checked, logged with a `::warning::`, recorded in `/usr/share/octarine-os/binaries-skipped` and warned about by the smoke test (since 2026-12-20, because the image floats on `latest`: a new component may be PUBLISHED before it is read here, but needs its reader here before it is INSTALLED); a component name outside letters, digits, dash and underscore fails the build. The layout of known components is unchanged. Tests: `tests/image/install-binaries.sh`,
 `schedulers.sh`. `ujust scheduler` picks a scheduler at boot and for GameMode time; helper scripts are in `/usr/libexec/octarine-os/`
 (`scx-*`, `gamemode-start/end`). Details and the trust notes for the polkit rule: archive "Prebuilt binaries", "sched_ext schedulers".
 

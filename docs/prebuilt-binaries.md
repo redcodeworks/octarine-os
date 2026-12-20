@@ -10,5 +10,5 @@ image records in the label `org.octarineos.upstream-bins`; `build_files/install-
 to bump: a newly promoted binaries image reaches the next build (the next push to `testing` or `main`, or the next scheduled run, which does
 not skip when the digest moved).
 
-If the binaries cannot be installed, the build fails and nothing new is published. Changes to the programs, their upstream versions and the
+If a program this image knows (scx, extest, Ghostty) is missing or cannot be installed, the build fails and nothing new is published. A new program that octarine-bins publishes but this image does not know yet is skipped, not installed: the build log and the smoke test warn about it and the name is listed in `/usr/share/octarine-os/binaries-skipped`. It is installed once the installer learns it. Changes to the programs, their upstream versions and the
 builder happen in the octarine-bins repository. See the [main README](../README.md) for what the images ship.
