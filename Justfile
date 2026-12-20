@@ -356,6 +356,25 @@ brew-bump tag="":
     sed -i -e "s/^ARG BREW_TAG=.*/ARG BREW_TAG=${tag}/" -e "s/^ARG BREW_DIGEST=.*/ARG BREW_DIGEST=sha256:${digest}/" Containerfile
     echo "Containerfile now pins ghcr.io/ublue-os/brew:${tag}@sha256:${digest} (signature valid)"
 
+# Build the prebuilt binaries image from bins/ (scx, extest, Ghostty; one stage each, a failing stage fails the build; not the OS image). PODMAN overrides the podman command, BUILD_ARGS adds arguments
+[group('Image')]
+bins-build image="octarine-os-bins:dev":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    builder=$(sed -n 's/^BUILDER=//p' bins/builder.env)
+    [[ "${builder}" =~ ^registry\.fedoraproject\.org/fedora:[0-9]+@sha256:[0-9a-f]{64}$ ]] || { echo "::error::bins/builder.env has no digest-pinned BUILDER"; exit 1; }
+    # --jobs 3: the three component stages are independent. --timestamp 0: every file mtime and the image "created" are fixed and no version, revision or date goes into
+    # the image, so the same pins give the SAME digest on any day (CLAUDE.md, "Prebuilt binaries: build here")
+    ${PODMAN:-podman} build --jobs 3 --timestamp 0 ${BUILD_ARGS:-} \
+        --build-arg "BUILDER=${builder}" \
+        --tag "{{ image }}" \
+        --file bins/Containerfile bins
+
+# Check a built bins image against the layout build_files/install-binaries.sh reads (/COMPONENTS, /<name>/, SOURCE, BUILDINFO, LICENSES/)
+[group('Image')]
+bins-layout image="octarine-os-bins:dev":
+    uv run --frozen --no-dev python -I .github/scripts/80-bins/bins_layout.py "{{ image }}"
+
 # Bump the octarine-bins pin: resolve the digest of a tag (default: latest), verify its cosign signature with keys/octarine-bins.pub, write tag and digest into the Containerfile
 [group('Image')]
 bins-bump tag="latest":
