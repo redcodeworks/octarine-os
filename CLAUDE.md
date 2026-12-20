@@ -299,7 +299,8 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
 - **Boot menu** (`octarine-keep-deployments.service` at each boot): keeps the newest three deployments of the latest kernel and one of each of
   the two kernels before it (at most five), unpins the rest; the booted deployment is always pinned. Archive "Boot menu".
 - **Hardware targeting:** AMD-only settings are guarded by a DRM vendor check, never set for everyone. ROCm is not in the image: the `rocm`
-  step of `hardware-setup` creates a rootless distrobox. Boxes export binaries only with `--export`.
+  step of `hardware-setup` creates a rootless distrobox (`rocm.ini` stays; it carries `libdrm-devel` so `rocm-smi` finds the unversioned `libdrm_amdgpu.so`;
+  `rocminfo` lists the owner's gfx1201 GPU, no compute workload was run). Boxes export binaries only with `--export`.
 
 ## Forking
 
@@ -319,6 +320,9 @@ and `main` are applied by the hub (checks listed under "Branching and CI").
 - `systemd-remount-fs.service` is masked (`etc/systemd/system/systemd-remount-fs.service` is a symlink to `/dev/null`; the repo carries it as a git symlink and
   the build's `cp -a` keeps it): it failed on every boot because the root is a read-only composefs overlay (`fsconfig() failed: overlay: No changes allowed in
   reconfigure`). Test: `tests/image/remount-mask.sh`.
+- The USER units `grub-boot-success.service` and `.timer` are masked the same way (`etc/systemd/user/*` symlinks to `/dev/null`; `/etc/systemd/user` comes before
+  `/usr/lib/systemd/user` in the user unit search path): `grub2-set-bootflag boot_success` ran at every login and failed with `Creating tmpfile failed: Read-only
+  file system` because `/boot` is a read-only mount. Same test; one smoke `warn`. GRUB, bootupd and `/boot` are untouched.
 - Flatpak preinstall lists: `gnome`, `mozilla`, `tools` and `kevin` (the owner's own apps, added 2026-12-20; the one-user rule applies). Steam, Lutris, ProtonUp-Qt and LACT are
   installed by the gaming recipes and Gear Lever by `user-setup`, so they are not in a list. Test: `tests/image/preinstall-lists.sh` (every header parses, `Branch=stable`
   follows, no id twice).
