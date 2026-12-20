@@ -12,6 +12,12 @@ tests/py/test_decisions.py):
                     inspect --raw`)
   LATEST_BASE       the same digest recorded in the published `latest` (label
                     ...base-index-digest)
+  BREW_NOW          digest of the Homebrew files image `latest` now (resolved and
+                    verified once by upstream_pin.py in the plan job)
+  LATEST_BREW       the digest recorded in the published `latest` (label
+                    org.octarineos.upstream-brew)
+  BINS_NOW          the same for the octarine-bins image
+  LATEST_BINS       label org.octarineos.upstream-bins of `latest`
   REPO_SAME         `true` when the repository content (git tree) of main HEAD equals
                     the commit `latest` was built from (label
                     org.opencontainers.image.revision), else `false`
@@ -26,9 +32,11 @@ tests/py/test_decisions.py):
                     means optional packages failed to install; such an image is never
                     kept, the next run tries again
 
+Brew and octarine-bins float (no pin in the repository), so a moved digest of either
+is the only trace of an upstream change: nothing in the repository content changes.
 Anything missing or unreadable means build (fail safe): an image from before the labels
-existed has no LATEST_BASE or REPO_SAME and therefore gets one normal build that records
-them.
+existed has no LATEST_BASE, LATEST_BREW, LATEST_BINS or REPO_SAME and therefore gets one
+normal build that records them.
 """
 
 import os
@@ -47,7 +55,8 @@ env = os.environ.get
 def decide() -> str:
     """Decide from the environment whether the scheduled build may be skipped.
 
-    Reads EVENT, REF, BASE_NOW, LATEST_BASE, LATEST_MISSING, REPO_SAME,
+    Reads EVENT, REF, BASE_NOW, LATEST_BASE, BREW_NOW, LATEST_BREW, BINS_NOW,
+    LATEST_BINS, LATEST_MISSING, REPO_SAME,
     LATEST_CREATED, NOW_EPOCH, MAX_AGE_DAYS and SIGNED. Returns one line, `skipped:
     ...` or `build: <reason>`; every doubt (missing value, unreadable date) is a
     build.
@@ -69,6 +78,19 @@ def decide() -> str:
     # a changed base image needs a rebuild
     if base_now != latest_base:
         return "build: base image changed"
+    # the Homebrew files and octarine-bins images float: a moved digest (or one that
+    # cannot be compared) is a change the repository content does not show
+    for name, now_var, latest_var in (
+        ("Homebrew files image", "BREW_NOW", "LATEST_BREW"),
+        ("octarine-bins image", "BINS_NOW", "LATEST_BINS"),
+    ):
+        now, was = env(now_var, ""), env(latest_var, "")
+        # without both digests nothing can be compared
+        if not (now and was):
+            return f"build: {name} digest unknown (now '{now}', in latest '{was}')"
+        # a changed upstream image needs a rebuild
+        if now != was:
+            return f"build: {name} changed"
     missing = env("LATEST_MISSING", "")
 
     # optional packages that failed last time get another try
@@ -99,7 +121,7 @@ def decide() -> str:
     # an image that cannot be verified as signed is not kept
     if env("SIGNED") != "true":
         return "build: latest is not verified as signed"
-    return "skipped: base, repo and age unchanged"
+    return "skipped: base, brew, bins, repo and age unchanged"
 
 
 # run as a script, not when imported by a test
