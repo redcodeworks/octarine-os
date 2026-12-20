@@ -29,7 +29,12 @@ version=${UPSTREAM_TAG#v}
 # local build in a Fedora 45 container, 2026-11-15; both attempts failed the same way in CI with Zig 0.17.0 and 0.17.1). So: a FRESH empty Zig cache,
 # `zig fetch` of every URL of build.zig.zon.txt (Zig verifies each package against the content hash of build.zig.zon), the saved tarball of each is
 # unpacked into the system package directory, and a package whose tarball keeps the upstream top-level directory is flattened one level.
-export ZIG_GLOBAL_CACHE_DIR="$(mktemp -d /tmp/zig-global-cache.XXXXXX)"
+# BINS_ZIG_CACHE (CI: the mounted, cached dependency directory) is used when it is an existing directory; otherwise a fresh throwaway cache, as before
+if [[ -n "${BINS_ZIG_CACHE:-}" && -d "${BINS_ZIG_CACHE}" ]]; then
+    export ZIG_GLOBAL_CACHE_DIR="${BINS_ZIG_CACHE}"
+else
+    export ZIG_GLOBAL_CACHE_DIR="$(mktemp -d /tmp/zig-global-cache.XXXXXX)"
+fi
 sys="$(mktemp -d /tmp/zig-syspkgs.XXXXXX)"
 (cd "${srcdir}" && zig fetch --help > /dev/null 2>&1 || true)
 # The expected hash of every URL is the one the PINNED source says (build.zig.zon.json of the checkout: hash key to url); a package that fetches as

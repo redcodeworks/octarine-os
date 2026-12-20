@@ -370,6 +370,51 @@ bins-build image="octarine-os-bins:dev":
         --tag "{{ image }}" \
         --file bins/Containerfile bins
 
+# Build ONE component stage of bins/Containerfile (scx, extest or ghostty) and write its /out tree as <dir>/<component>.tar (sorted, owner 0, mtime 0). CI runs this once per component on separate runners; PODMAN and BUILD_ARGS as for bins-build
+[group('Image')]
+bins-component component dir:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    grep -qx "{{ component }}" <(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]].*//' bins/components.tsv) || { echo "{{ component }} is not in bins/components.tsv" >&2; exit 1; }
+    builder=$(sed -n 's/^BUILDER=//p' bins/builder.env)
+    [[ "${builder}" =~ ^registry\.fedoraproject\.org/fedora:[0-9]+@sha256:[0-9a-f]{64}$ ]] || { echo "::error::bins/builder.env has no digest-pinned BUILDER"; exit 1; }
+    podman=${PODMAN:-podman}
+    tag="octarine-os-bins-stage-{{ component }}:dev"
+    # BINS_CACHE_DIR (CI sets it to the actions/cache directory): host directories for the dependency caches, mounted into the build (see the top of bins/Containerfile)
+    vols=()
+    if [[ -n "${BINS_CACHE_DIR:-}" ]]; then
+        for pair in dnf:/var/cache/libdnf5 cargo-registry:/root/.cargo/registry cargo-git:/root/.cargo/git zig:/zig-cache; do
+            mkdir -p "${BINS_CACHE_DIR}/${pair%%:*}"
+            vols+=(--volume "$(cd "${BINS_CACHE_DIR}/${pair%%:*}" && pwd):${pair#*:}:z")
+        done
+    fi
+    ${podman} build --timestamp 0 ${BUILD_ARGS:-} ${vols[@]+"${vols[@]}"} --build-arg "BUILDER=${builder}" --target "{{ component }}" --tag "${tag}" --file bins/Containerfile bins
+    mkdir -p "{{ dir }}"
+    work=$(mktemp -d)
+    trap 'rm -rf "${work}"; ${podman} rm -f "bins-stage-{{ component }}" >/dev/null 2>&1 || true' EXIT
+    ${podman} create --name "bins-stage-{{ component }}" "${tag}" /nonexistent > /dev/null
+    ${podman} cp "bins-stage-{{ component }}:/out" - | tar -x -C "${work}"
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "${work}" -cf "{{ dir }}/{{ component }}.tar" out
+    echo "wrote {{ dir }}/{{ component }}.tar"
+
+# Assemble the final bins image from the <component>.tar files that bins-component wrote into <dir> (same Containerfile, same assemble.sh as bins-build, so the same image)
+[group('Image')]
+bins-assemble dir image="octarine-os-bins:dev":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    builder=$(sed -n 's/^BUILDER=//p' bins/builder.env)
+    [[ "${builder}" =~ ^registry\.fedoraproject\.org/fedora:[0-9]+@sha256:[0-9a-f]{64}$ ]] || { echo "::error::bins/builder.env has no digest-pinned BUILDER"; exit 1; }
+    args=()
+    rm -rf "{{ dir }}/ctx"
+    for c in $(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]].*//' -e '/^$/d' bins/components.tsv); do
+        test -f "{{ dir }}/${c}.tar" || { echo "::error::{{ dir }}/${c}.tar is missing"; exit 1; }
+        mkdir -p "{{ dir }}/ctx/${c}"
+        tar -x -C "{{ dir }}/ctx/${c}" -f "{{ dir }}/${c}.tar"
+        upper=$(tr a-z A-Z <<<"${c}")
+        args+=(--build-context "bins-${c}={{ dir }}/ctx/${c}" --build-arg "${upper}_FROM=bins-${c}")
+    done
+    ${PODMAN:-podman} build --timestamp 0 ${BUILD_ARGS:-} --build-arg "BUILDER=${builder}" "${args[@]}" --tag "{{ image }}" --file bins/Containerfile bins
+
 # Check a built bins image against the layout build_files/install-binaries.sh reads (/COMPONENTS, /<name>/, SOURCE, BUILDINFO, LICENSES/)
 [group('Image')]
 bins-layout image="octarine-os-bins:dev":

@@ -138,3 +138,16 @@ def test_every_component_pin_parses_and_names_a_commit(name):
     )
     assert out.returncode == 0, out.stderr
     assert len(out.stdout.strip()) == 40
+
+
+def test_the_matrix_lists_the_components_of_components_tsv():
+    """The CI matrix is read from the same file the assembler and the checker read."""
+    import json
+
+    from conftest import script
+
+    run = script("bins_matrix.py", cwd=ROOT)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout.strip().removeprefix("matrix=")) == {
+        "component": COMPONENTS
+    }
