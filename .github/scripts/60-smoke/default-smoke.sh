@@ -161,6 +161,10 @@ for p in gstreamer1-plugins-bad gstreamer1-plugins-ugly fish gum niri noctalia b
 	if rpm -q $p >/dev/null 2>&1; then echo "INFO optional package $p installed"; else echo "INFO optional package $p NOT installed"; fi
 done
 warn "the virthost-setup recipe file ships and the main justfile imports it" "test -s /usr/share/ublue-os/just/75-octarine-virthost.just && grep -qF 75-octarine-virthost.just /usr/share/ublue-os/justfile"
+# Host gamescope only (the Flatpak gamescope extension cannot use file capabilities): 11-gamescope-caps.sh sets CAP_SYS_NICE when the optional package is installed
+if rpm -q gamescope >/dev/null 2>&1; then
+	warn "gamescope has CAP_SYS_NICE" "getcap /usr/bin/gamescope | grep -q cap_sys_nice"
+fi
 warn "the image's /etc/gamemode.ini ships next to the package's own (the /etc copy wins)" "test -s /etc/gamemode.ini"
 # removed from the image (2026-11-13): the owner installs these as user extensions; they must not be shipped
 warn "Just Perfection, ddterm and Freon are not shipped (packages and extension directories)" "! rpm -q gnome-shell-extension-just-perfection gnome-shell-extension-ddterm gnome-shell-extension-freon >/dev/null 2>&1 && ! ls -d /usr/share/gnome-shell/extensions/just-perfection-desktop@just-perfection /usr/share/gnome-shell/extensions/ddterm@amezin.github.com /usr/share/gnome-shell/extensions/freon@UshakovVasilii_Github.yahoo.com >/dev/null 2>&1"
