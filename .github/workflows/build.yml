@@ -406,9 +406,19 @@ jobs:
           fi
 
       # Fail the build before anything is pushed if the image is missing what it should have
+      # The script prints PASS, FAIL (fatal) and WARN (non-fatal, plus a ::warning:: annotation) lines. The step keeps the whole output in the log and
+      # copies only the FAIL and WARN lines into the job summary, so the warning list shows on the run page; the exit status is the script's.
       - name: Smoke test image
         run: |
-          podman run --rm -v "${PWD}/.github/scripts/60-smoke/default-smoke.sh:/default-smoke.sh:ro" -e REF="${IMAGE_REGISTRY}/${IMAGE_NAME}" -e BASE_TAG="${BASE_REF##*:}" "${IMAGE_NAME}:${DEFAULT_TAG}" bash /default-smoke.sh
+          log="${RUNNER_TEMP}/smoke.log"
+          podman run --rm -v "${PWD}/.github/scripts/60-smoke/default-smoke.sh:/default-smoke.sh:ro" -e REF="${IMAGE_REGISTRY}/${IMAGE_NAME}" -e BASE_TAG="${BASE_REF##*:}" "${IMAGE_NAME}:${DEFAULT_TAG}" bash /default-smoke.sh 2>&1 | tee "${log}"
+          rc=${PIPESTATUS[0]}
+          {
+            echo "### Smoke test of the image"
+            echo "$(grep -c '^FAIL ' "${log}" || true) fatal failure(s), $(grep -c '^WARN ' "${log}" || true) warning(s)"
+            grep -E '^(FAIL|WARN) ' "${log}" | sed 's/^/- /' || true
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${rc}"
 
       # The compilers and the linker the image ships (gcc, gcc-c++, make, binutils) must work: compile, link and run a C and a C++ program
       - name: Compiler smoke test

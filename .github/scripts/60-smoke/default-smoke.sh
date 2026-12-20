@@ -8,8 +8,8 @@
 #   `check "<description>" "<command>"`  FATAL: a failure fails the build. Only what would leave a machine that cannot boot, cannot update,
 #                                         locks the user out (sudo, polkit, PAM) or breaks the signature policy.
 #   `warn  "<description>" "<command>"`  NON-FATAL: prints WARN and a GitHub `::warning::` annotation (and a line in $GITHUB_STEP_SUMMARY when
-#                                         that variable is set, which build.yml does not pass into the container: the annotation is the
-#                                         visible part), never sets `fail`. For everything that only reflects the base's or a third
+#                                         that variable is set; build.yml does not pass it into the container but copies the WARN and FAIL
+#                                         lines of the output into the job summary itself), never sets `fail`. For everything that only reflects the base's or a third
 #                                         party's cosmetics or drift. When in doubt: FATAL if it could lock the user out or stop an update, else warn.
 # Both run the command under eval, so quote it as ONE string (tests/check-call-shape.sh guards joined strings, which would pass vacuously).
 # Run order matters nowhere; every failure and warning is listed, exit 1 at the end only when a `check` failed.
