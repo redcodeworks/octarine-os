@@ -120,6 +120,7 @@ for u in flatpak-system-update.timer brew-update.timer brew-upgrade.timer; do sy
 for u in flatpak-user-update.timer octarine-distrobox-upgrade.timer octarine-distrobox-upgrade.service; do test -f /usr/lib/systemd/user/$u || nounit="$nounit $u"; done
 warn "update units exist (missing:${nounit:- none})" "test -z \"$nounit\""
 # The Cockpit web service is a container started by a Quadlet (ucore style): the RPM web service must not come back, the units ship and stay off
+warn "snapper: the .snapshots paths of /opt, /srv, /root, /usr/local and their /var targets are labeled snapperd_data_t (octarine-local.cil)" "for d in /opt /srv /root /usr/local /var/opt /var/srv /var/roothome /var/usrlocal; do matchpathcon \"\$d/.snapshots\" | grep -q snapperd_data_t || exit 1; done"
 warn "cockpit: no cockpit-ws RPM, the Quadlet ships with the floating ws image and registry auto-update, cockpit.service wants it, service and socket stay off" "! rpm -q cockpit-ws && grep -qx 'Image=quay.io/cockpit/ws:latest' /usr/share/containers/systemd/cockpit-ws.container && grep -qx 'AutoUpdate=registry' /usr/share/containers/systemd/cockpit-ws.container && grep -qx 'Wants=cockpit-ws.service' /usr/lib/systemd/system/cockpit.service && ! systemctl is-enabled cockpit.service 2>/dev/null && ! systemctl is-enabled cockpit.socket 2>/dev/null"
 
 # ---- Packages. The REQUIRED list is one strict dnf5 transaction that already fails the build for a missing name, so a miss here is only drift: warn.
