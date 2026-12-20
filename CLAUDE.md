@@ -160,7 +160,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `latest` only after the signature was checked), `alert` (one issue `ci-failure-default` per streak of failures on `main`).
 - **Tags.** `testing` pushes publish immutable `testing-<sha>`/`testing-<date>-<sha>` first; the moving `testing` tags move only after the
   digest is signed and verified. `main` publishes dated tags, then `publish-latest.yml` moves `latest`. Scheduled builds add `daily-YYYYMMDD`
-  (`prune-daily.yml` keeps 14). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
+  (`prune-daily.yml` keeps 14; its plan is `50-bump/prune_plan.py`, ONE package, octarine-os, and a failed `latest` lookup stops the run). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
 - **Input hash** (`10-plan/inputs_hash.py vanilla`): hash of every tracked file that is neither docs-only (`docs_only.py`: top-level `*.md`,
   `docs/**`, `tests/**`, LICENSE) nor pipeline-only. It is the label `io.github.redcodeworks.octarine-os.vanilla-inputs` (the name stayed from
   the variant era); `plan_vanilla_reuse.py`, `plan_promote.py` and the scheduled skip compare it (the floating brew and bins digests are compared separately, see "Homebrew, floating upstream images").

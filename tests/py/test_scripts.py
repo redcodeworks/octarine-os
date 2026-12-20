@@ -587,6 +587,39 @@ def test_prune_refuses_more_deletions_than_the_limit():
     assert p.returncode != 0 and "Refusing to delete" in p.stderr
 
 
+def test_prune_plan_lists_only_octarine_os_and_protects_the_digest_behind_latest(
+    reg, tmp_path
+):
+    """The prune plan names ONE package and protects the digest behind its latest."""
+    d = reg.put("ghcr.io/o/octarine-os", "latest", "manifest")
+    out = tmp_path / "out"
+    p = script(
+        "prune_plan.py", extra={"OWNER": "O", "GITHUB_OUTPUT": str(out)}
+    )
+    assert p.returncode == 0, p.stderr
+    assert out.read_text().splitlines() == ['names=["octarine-os"]', f"protect={d}"]
+
+
+def test_prune_plan_stops_when_latest_cannot_be_read(reg, tmp_path):
+    """A missing or unreadable `latest` fails the plan: nothing is pruned blind."""
+    out = tmp_path / "out"
+    # no latest in the registry (the dx and gx images are gone the same way)
+    p = script("prune_plan.py", extra={"OWNER": "o", "GITHUB_OUTPUT": str(out)})
+    assert p.returncode == 1 and "cannot read ghcr.io/o/octarine-os:latest" in p.stderr
+    assert not out.exists()
+    # a registry that is down
+    reg.put("ghcr.io/o/octarine-os", "latest", "manifest")
+    p = script(
+        "prune_plan.py",
+        extra={
+            "OWNER": "o",
+            "GITHUB_OUTPUT": str(out),
+            "REG_READ_ERROR": "ghcr.io/o/octarine-os:latest",
+        },
+    )
+    assert p.returncode == 1 and not out.exists()
+
+
 def test_prune_with_dry_run_off_deletes_through_the_api(github):
     """Prune with dry run off deletes through the api."""
     p = prune(
