@@ -13,21 +13,36 @@
 #                                         lines of the output into the job summary itself), never sets `fail`. For everything else.
 #                                         When in doubt: FATAL if it could lock the user out or stop an update, else warn.
 # Both run the command under eval, so quote it as ONE string (a joined string would pass vacuously).
-# Run order matters nowhere; every failure and warning is listed, exit 1 at the end only when a `check` failed.
+# A failure prints the last lines the command said, a fatal one also an `::error title=Smoke FATAL::` annotation; the PASS lines come at the end in one
+# collapsed group. Run order matters nowhere; every failure and warning is listed, exit 1 at the end only when a `check` failed.
 # The helpers sit between the two marker lines so that tests/image/smoke-helpers.sh can source just them.
 # --- helpers begin
 fail=0
 warned=0
-check() { if (eval "$2") >/dev/null 2>&1; then echo "PASS $1"; else
+passes=()
+# What the failing command said (its last 15 lines, indented), so a failure names its cause (the extension that was missing, the file that was absent).
+show() {
+	if [[ -n "$1" ]]; then printf '%s\n' "$1" | tail -n 15 | sed 's/^/    | /'; fi
+}
+# PASS lines are collected and printed at the end in one collapsed log group, so FAIL and WARN lines are not buried among hundreds of passes.
+check() { local out; if out=$( (eval "$2") 2>&1); then passes+=("PASS $1"); else
 	echo "FAIL $1"
+	show "${out}"
+	echo "::error title=Smoke FATAL::$1"
 	fail=1
 fi; }
-warn() { if (eval "$2") >/dev/null 2>&1; then echo "PASS $1"; else
+warn() { local out; if out=$( (eval "$2") 2>&1); then passes+=("PASS $1"); else
 	echo "WARN $1"
+	show "${out}"
 	echo "::warning title=Smoke test::$1"
 	warned=$((warned + 1))
 	if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then echo "- WARN: $1" >>"${GITHUB_STEP_SUMMARY}"; fi
 fi; }
+pass_group() {
+	echo "::group::${#passes[@]} check(s) passed"
+	printf '%s\n' "${passes[@]}"
+	echo "::endgroup::"
+}
 # The signature policy must really cover this image: a sigstoreSigned entry for the image's reference whose key file exists in the image, and the
 # registries.d file that turns on the sigstore attachments (01-signature-policy.sh writes all three; a broken key path would fail every update on
 # a real machine). SMOKE_ROOT is for the tests only.
@@ -190,5 +205,6 @@ warn "the experimental second launcher runs and lists the image own recipes with
 warn "the base 00-default.just is kept as 00-default-base.just and ours imports it" "test -s /usr/share/ublue-os/just/00-default-base.just && grep -qF 00-default-base.just /usr/share/ublue-os/just/00-default.just"
 warn "one motd script (executable) and the profile.d hook that calls it, interactive shells only" "test -x /usr/libexec/octarine-os/motd && grep -qF /usr/libexec/octarine-os/motd /etc/profile.d/user-motd.sh && grep -qF \"*i*)\" /etc/profile.d/user-motd.sh"
 
+pass_group
 echo "== result: ${warned} warning(s), $([[ ${fail} == 0 ]] && echo 'no fatal failure' || echo 'FATAL FAILURE')"
 exit $fail

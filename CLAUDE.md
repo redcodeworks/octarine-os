@@ -190,6 +190,13 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   container lint --fatal-warnings`, the strict install transaction, the Secure Boot kernel check, `check_version_neutral.py`, the size
   limit, `validate-repos.sh` for repos that are neither Fedora nor ublue, `21-image-identity.sh`. A new check starts as `warn`; make it
   fatal only if a failure would leave a machine that cannot boot, update, log in or verify signatures.
+  **Visibility** (2026-12-20): a failing `check`/`warn` prints the command's last 15 lines under the FAIL or WARN line, a fatal failure adds
+  `::error title=Smoke FATAL::`, PASS lines are printed at the end in one collapsed log group, and the `What changed` step of `build_push`
+  writes a table to the job summary (base index digest, brew and bins digests and version of this run next to the labels of the current `latest`;
+  the os-release NAME, ID and VERSION_ID are NOT recorded as image labels, so only this run's values show). `aggregate_result.py` (the required
+  check `Build and push image`) names the failed job and step and quotes the first `::error::` annotation of the run (`ci.run_summary`, needs
+  `actions: read` and `checks: read`); `cosign_check.py` exits 6 when `cosign` is not installed (checked first, no retries); the
+  `ci-failure-default` issue links the failed job and quotes the cause and the number of warnings.
   `tests/image/smoke-helpers.sh` sources the helper block between the `# --- helpers begin/end` markers.
 
 ## Rules

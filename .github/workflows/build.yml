@@ -399,6 +399,30 @@ jobs:
             exit 1
           fi
 
+      # The first thing to read in the job summary when a build fails after a base change: what is different from the image `latest` was built from. The labels
+      # the build records are compared (base index digest, brew and binaries digests, version); the os-release fields (NAME, ID, VERSION_ID) are NOT recorded as
+      # labels, so only this run's values are shown. Best effort: a missing `latest` or a failed lookup shows "unknown" and never fails the build.
+      - name: What changed
+        run: |
+          set +e
+          cfg=$(skopeo inspect --config "docker://${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}:latest" 2>/dev/null)
+          [[ -n "${cfg}" ]] || cfg='{}'
+          old() { jq -r --arg k "$1" '.config.Labels[$k] // "unknown"' <<<"${cfg}" 2>/dev/null || echo unknown; }
+          now_version=$(podman image inspect "${IMAGE_NAME}:${DEFAULT_TAG}" --format '{{ index .Labels "org.opencontainers.image.version" }}' 2>/dev/null)
+          os=$(podman run --rm "${IMAGE_NAME}:${DEFAULT_TAG}" sh -c '. /usr/lib/os-release; echo "NAME=${NAME} ID=${ID} VERSION_ID=${VERSION_ID}"' 2>/dev/null)
+          {
+            echo "### What changed"
+            echo "| What | This run | Current latest |"
+            echo "|---|---|---|"
+            echo "| Base index digest | \`${BASE_INDEX_DIGEST:-unknown}\` | \`$(old io.github.redcodeworks.octarine-os.base-index-digest)\` |"
+            echo "| Homebrew files image | \`${BREW_PIN:-unknown}\` | \`$(old org.octarineos.upstream-brew)\` |"
+            echo "| octarine-bins image | \`${BINS_PIN:-unknown}\` | \`$(old org.octarineos.upstream-bins)\` |"
+            echo "| Image version | ${now_version:-unknown} | $(old org.opencontainers.image.version) |"
+            echo "| os-release | ${os:-unknown} | not recorded in the image labels, so no comparison |"
+            if [[ "${cfg}" == "{}" ]]; then echo; echo "No \`latest\` image could be read: nothing to compare."; fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit 0
+
       # Fail the build before anything is pushed if the image is missing what it should have
       # The script prints PASS, FAIL (fatal) and WARN (non-fatal, plus a ::warning:: annotation) lines. The step keeps the whole output in the log and
       # copies only the FAIL and WARN lines into the job summary, so the warning list shows on the run page; the exit status is the script's.
@@ -627,6 +651,8 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: read
+      actions: read
+      checks: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -638,6 +664,7 @@ jobs:
 
       - name: Check the build result
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PLAN: ${{ needs.plan.result }}
           BUILD_WANTED: ${{ needs.plan.outputs.build }}
           PROMOTE_WANTED: ${{ needs.plan.outputs.promote }}
@@ -770,6 +797,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read
+      checks: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
