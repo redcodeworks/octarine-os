@@ -234,9 +234,22 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `usr/share/ublue-os/distrobox/*.ini|.conf`: `dev-toolbox`, `gaming`, `rocm`), `switch-image` (channels `latest` and `testing` of the one
   image, `--list`, enforced signature policy, warns about a pending kernel-argument change), `luks-tpm-unlock`, `sensors-setup`,
   `hardware-setup` (checklist of steps, each hidden without its hardware: sensors, AMD GPU/LACT/kargs/CPU gaming, rocm and its export,
-  secure-boot, tpm-luks, fido-key, iommu, wake-on-lan), `scheduler`, `wake-on-lan`, `device-access`, `virthost-setup`, `toggle-updates`,
+  secure-boot, tpm-luks, fido-key, iommu, wake-on-lan), `scheduler`, `wake-on-lan`, `device-access`, `windows-dualboot`, `virthost-setup`, `toggle-updates`,
   `update`, `toggle-motd`. `gaming-setup` still has a `gamescope-session` step and `native_steam` detection written for the gx image (it
-  reports "skipped" without the gx defaults file); they are candidates for removal. Per-recipe pitfalls: archive sections of the same names.
+  reports "skipped" without the gx defaults file); they are candidates for removal.
+- **`windows-dualboot`** (added 2026-12-20; `60-custom.just` calls `lib/windows-dualboot.sh`; test `tests/recipes/windows-dualboot.sh`). The image
+  boots GRUB through bootupd with a static `/boot/grub2/grub.cfg` (no `/etc/default/grub`, no `grub2-mkconfig`) that sources `custom.cfg` near its
+  end, so the recipe keeps ONE managed block (`# BEGIN/# END octarine windows-dualboot`: `set timeout=N` and a chain-loading `menuentry` for
+  `\EFI\Microsoft\Boot\bootmgfw.efi`) in `/boot/grub2/custom.cfg`; other lines are kept, an existing block is replaced in place, a timestamped
+  backup is kept. Default is a report; `--apply`, `--remove`, `--timeout N|keep`, `--esp DEV`, `--force`. Everything, the report included, runs in
+  ONE root call (the script re-runs itself with `sudo bash <file> --as-root`; mounting the candidate ESPs needs root). It mounts every GPT ESP except
+  the one at `/boot/efi` read-only/noexec/nosuid/nodev in a temp dir, requires exactly one with the boot manager, takes the FAT UUID from `lsblk`
+  (lower-cased, GRUB prints FAT UUIDs in lower case; inference), and uses `os-prober` only as an informational second opinion. `/boot` is a
+  read-only mount: it is remounted rw only for the write, an EXIT/INT/TERM trap remounts ro, and the file is read back and compared. It refuses
+  without UEFI, without `grub.cfg` (systemd-boot or composefs), when `grub.cfg` never reads `custom.cfg`, with unbalanced markers, and when a
+  Windows entry of the user's own already sits outside the block (`--force` overrides). Never runs `grub2-mkconfig`/`grub2-install`, never touches
+  bootupd or the Linux ESP. A one-line `printf | sudo tee` of this file failed silently twice on the owner's machine, hence the single root script
+  and the read-back. Not verified: a real boot through the entry (BitLocker may ask for the recovery key once). Per-recipe pitfalls: archive sections of the same names.
 
 ## Defaults that deviate from stock Fedora
 
