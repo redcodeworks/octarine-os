@@ -314,3 +314,6 @@ and `main` are applied by the hub (checks listed under "Branching and CI").
   (TOML parse, bracket balance, `sshd -t` and `sshd -T` against a throwaway host key).
 - Desktop defaults (same date): `90-octarine-os` sets `idle-delay=uint32 2700`, `lock-delay=uint32 0` and `lock-enabled=true` (blank and lock after 45
   minutes); the motd script exits silently for root. Test: `tests/image/desktop-defaults.sh` (`dconf compile` into a temp file, the motd with a stub `id`).
+- `systemd-remount-fs.service` is masked (`etc/systemd/system/systemd-remount-fs.service` is a symlink to `/dev/null`; the repo carries it as a git symlink and
+  the build's `cp -a` keeps it): it failed on every boot because the root is a read-only composefs overlay (`fsconfig() failed: overlay: No changes allowed in
+  reconfigure`). Test: `tests/image/remount-mask.sh`.
