@@ -62,12 +62,11 @@ cat "$FAKE_RPMOSTREE_JSON"
 EOF2
 chmod +x "$root/fakebin/"*
 
-mkdir -p "$root/drm-nvidia/card0/device" "$root/drm-amd/card0/device"
-echo 0x10de >"$root/drm-nvidia/card0/device/vendor"
+mkdir -p "$root/drm-amd/card0/device"
 echo 0x1002 >"$root/drm-amd/card0/device/vendor"
-export OCTARINE_SYSFS_DRM="$root/drm-nvidia"
+export OCTARINE_SYSFS_DRM="$root/drm-amd"
 
-pub_all="octarine-os:latest octarine-os:testing octarine-os-dx:latest octarine-os-dx:testing octarine-os-nvidia:latest"
+pub_all="octarine-os:latest octarine-os:testing octarine-os-dx:latest octarine-os-dx:testing"
 
 run() { # current ref, args...
 	local cur=$1
@@ -110,7 +109,7 @@ check "the target is already staged (not booted): nothing runs, says reboot to u
 STAGED=""
 run "$base" dx --yes
 check "--yes runs sudo bootc switch with the enforced signature policy" logged "sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os-dx:latest"
-run "$base" nvidia testing --yes
+run "$base" gx testing --yes
 check "an unpublished channel is refused (exit 1)" bash -c "[ $rc = 1 ] && grep -q 'is not published' '$root/out'"
 check "an unpublished channel runs nothing" notlogged "bootc"
 FAKE_SKOPEO_DOWN=1 run "$base" dx --yes
@@ -125,20 +124,6 @@ FAKE_PUBLISHED="$pub_all octarine-os-gx:latest" run "$base" gx --yes
 check "gx published: the switch runs with the enforced signature policy" logged "sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os-gx:latest"
 run "$base" --list
 check "--list has a gx row that says not published" bash -c "grep -E '^gx +not published +not published' '$root/out'"
-
-# ---- dx-gx (experimental): `fx` is only an alias for the same repository
-FAKE_PUBLISHED="$pub_all octarine-os-dx-gx:latest" run "$base" fx --yes
-check "fx switches to octarine-os-dx-gx (alias, same repository)" logged "sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os-dx-gx:latest"
-run "$base" dx-gx --yes
-check "dx-gx not published: refused, bootc is not called" bash -c "[ $rc = 1 ] && grep -q 'octarine-os-dx-gx:latest is not published' '$root/out'"
-
-# ---- nvidia images on a machine without an NVIDIA GPU
-pubnv="$pub_all octarine-os-nvidia-dx:latest"
-OCTARINE_SYSFS_DRM="$root/drm-amd" FAKE_PUBLISHED="$pubnv" run "$base" nvidia --yes
-check "no NVIDIA GPU: --yes alone does not bypass (exit 1, says --force)" bash -c "[ $rc = 1 ] && grep -q 'no NVIDIA GPU' '$root/out' && grep -q -- '--force' '$root/out'"
-check "no NVIDIA GPU: nothing switched with --yes alone" notlogged "bootc switch"
-OCTARINE_SYSFS_DRM="$root/drm-amd" FAKE_PUBLISHED="$pubnv" run "$base" nvidia --yes --force
-check "no NVIDIA GPU: --force proceeds" logged "bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os-nvidia:latest"
 
 echo
 echo "$pass passed, $failn failed"

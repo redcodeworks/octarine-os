@@ -136,12 +136,8 @@ warn "pretty name has name and image id" "grep -qE '^PRETTY_NAME=\"octarineOS \(
 
 check "signature policy parses" "python3 -m json.tool /etc/containers/policy.json"
 check "signature policy covers this image" "grep -q $REF /etc/containers/policy.json"
-check "signature policy also covers the NVIDIA variant repository" "grep -q $REF-nvidia /etc/containers/policy.json"
 check "signature policy also covers the dx variant repository" "grep -q $REF-dx /etc/containers/policy.json"
-check "signature policy also covers the NVIDIA dx repository" "grep -q $REF-nvidia-dx /etc/containers/policy.json"
 check "signature policy also covers the gx variant repository (not published yet)" "grep -q $REF-gx /etc/containers/policy.json"
-check "signature policy also covers the NVIDIA gx repository" "grep -q $REF-nvidia-gx /etc/containers/policy.json"
-check "signature policy also covers the dx-gx repository" "grep -q $REF-dx-gx /etc/containers/policy.json"
 warn "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE fedora: the base became Fedora Remix on 2026-12-15)" "( . /etc/os-release; [ \"\$ID\" = fedora ] || { [ \"\$ID\" = fedora-remix ] && case \" \$ID_LIKE \" in *\" fedora \"*) true;; *) false;; esac; } )"
 warn "release matches a numeric base tag ($BASE_TAG)" "case \"$BASE_TAG\" in [0-9]*) grep -qx \"VERSION_ID=$BASE_TAG\" /etc/os-release;; esac"
 check "sudoers valid" "visudo -c"

@@ -37,4 +37,3 @@ The rule: anything that comes from another repository is pinned by digest and mo
 | Homebrew files image, chunkah | pinned, moved by the weekly bump pull request |
 | GitHub Actions | pinned by commit, moved by Dependabot pull requests |
 | CI tool versions, the runner label, the vendored public keys | changed by hand |
-| NVIDIA akmods image | the tag for the base image's exact kernel, resolved on every NVIDIA build |

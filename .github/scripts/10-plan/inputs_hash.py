@@ -85,8 +85,7 @@ def is_pipeline_only(path: str) -> bool:
     build, so changing one rebuilds neither image: the publication of `latest` and the
     rollback, the variant dispatch, the failure issue, the bump automation, the daily
     prune, the required-branch and test workflows, the audit and secret-scan config, the
-    git hooks, and the NVIDIA variant and the extra variants (built by their own
-    dispatch-only workflows from a published image). (build.yml, build-variant.yml and
+    git hooks. (build.yml, build-variant.yml and
     the scripts they call still count: they contain the builds.) The prebuilt binaries
     are no special case any more (2026-11-16): the digest pin of octarine-bins in the
     Containerfile is an ordinary image input, so a bump rebuilds the image on testing.
@@ -115,14 +114,6 @@ def is_pipeline_only(path: str) -> bool:
     ):
         return True
 
-    # the NVIDIA variant and the extra variants have their own dispatch-only workflows
-    if path in (
-        ".github/workflows/build-nvidia.yml",
-        ".github/workflows/build-extra.yml",
-        ".github/scripts/60-smoke/nvidia-smoke.sh",
-        ".github/scripts/10-plan/nvidia_akmods_ref.py",
-    ) or path.startswith("variants/nvidia/"):
-        return True
     return path in (
         ".github/zizmor.yml",
         ".github/dependabot.yml",
