@@ -380,7 +380,15 @@ bins-component component dir:
     [[ "${builder}" =~ ^registry\.fedoraproject\.org/fedora:[0-9]+@sha256:[0-9a-f]{64}$ ]] || { echo "::error::bins/builder.env has no digest-pinned BUILDER"; exit 1; }
     podman=${PODMAN:-podman}
     tag="octarine-os-bins-stage-{{ component }}:dev"
-    ${podman} build --timestamp 0 ${BUILD_ARGS:-} --build-arg "BUILDER=${builder}" --target "{{ component }}" --tag "${tag}" --file bins/Containerfile bins
+    # BINS_CACHE_DIR (CI sets it to the actions/cache directory): host directories for the dependency caches, mounted into the build (see the top of bins/Containerfile)
+    vols=()
+    if [[ -n "${BINS_CACHE_DIR:-}" ]]; then
+        for pair in dnf:/var/cache/libdnf5 cargo-registry:/root/.cargo/registry cargo-git:/root/.cargo/git zig:/zig-cache; do
+            mkdir -p "${BINS_CACHE_DIR}/${pair%%:*}"
+            vols+=(--volume "$(cd "${BINS_CACHE_DIR}/${pair%%:*}" && pwd):${pair#*:}:z")
+        done
+    fi
+    ${podman} build --timestamp 0 ${BUILD_ARGS:-} ${vols[@]+"${vols[@]}"} --build-arg "BUILDER=${builder}" --target "{{ component }}" --tag "${tag}" --file bins/Containerfile bins
     mkdir -p "{{ dir }}"
     work=$(mktemp -d)
     trap 'rm -rf "${work}"; ${podman} rm -f "bins-stage-{{ component }}" >/dev/null 2>&1 || true' EXIT

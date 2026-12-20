@@ -16,6 +16,9 @@ name: Bins image
 # a one-shot `just bins-build` (`just bins-assemble`), runs the layout check, pushes it under the immutable tag <date>-<sha> and the `inputs-<hash>` tag.
 # sign: signs that digest (environment `signing`), verifies it, and only THEN moves `testing` to it, so `testing` never points at an unsigned image. The
 # GHCR package is created private by the first push; the owner makes it public by hand. Trust stays inside one run: the artifacts are built by this run's own jobs.
+# Caching: only DEPENDENCY directories (dnf packages, Cargo registry and git, the Zig global cache of Ghostty) through actions/cache, mounted into the stage
+# build with `podman build --volume`. No registry layer cache: a cached layer would freeze the builder's dnf layer and skip the build's own checks, and it
+# needs extra GHCR packages. Caches are written only by a push to `testing`, never by the sign job or any job with the signing key.
 on:
   push:
     branches:
@@ -124,11 +127,56 @@ jobs:
         with:
           tool: just
 
+      # Dependency caches (downloads only; the build verifies everything it reads from them, see CLAUDE.md). Restored on every run, SAVED only on a push to
+      # testing by a job that holds no signing key. A miss or a failed restore or save is a warning, never a failed build. No Zig restore-key: that cache
+      # also collects compiled objects and would grow with every run, so each Ghostty/Zig pin starts it fresh.
+      - name: Restore the dnf and Cargo caches
+        id: deps
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            bins-cache/dnf
+            bins-cache/cargo-registry
+            bins-cache/cargo-git
+          key: bins-deps-${{ matrix.component }}-${{ hashFiles('bins/builder.env', format('bins/{0}/upstream.env', matrix.component)) }}
+          restore-keys: |
+            bins-deps-${{ matrix.component }}-
+
+      - name: Restore the Zig cache
+        id: zig
+        if: matrix.component == 'ghostty'
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bins-cache/zig
+          key: bins-zig-${{ matrix.component }}-${{ hashFiles('bins/builder.env', 'bins/ghostty/upstream.env', 'bins/ghostty/zig.env') }}
+
       # the pinned builder, only this component's stage; a failing build fails this job and the run
       - name: Build the component
         env:
           COMPONENT: ${{ matrix.component }}
+          BINS_CACHE_DIR: bins-cache
         run: just bins-component "${COMPONENT}" bins-artifacts
+
+      - name: Save the dnf and Cargo caches
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/testing' && steps.deps.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            bins-cache/dnf
+            bins-cache/cargo-registry
+            bins-cache/cargo-git
+          key: bins-deps-${{ matrix.component }}-${{ hashFiles('bins/builder.env', format('bins/{0}/upstream.env', matrix.component)) }}
+
+      - name: Save the Zig cache
+        if: success() && matrix.component == 'ghostty' && github.event_name == 'push' && github.ref == 'refs/heads/testing' && steps.zig.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bins-cache/zig
+          key: bins-zig-${{ matrix.component }}-${{ hashFiles('bins/builder.env', 'bins/ghostty/upstream.env', 'bins/ghostty/zig.env') }}
 
       - name: Upload the component tree
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
