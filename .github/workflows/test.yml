@@ -103,7 +103,7 @@ jobs:
           for attempt in 1 2 3; do
             dnf -y install --setopt=install_weak_deps=False --setopt=retries=5 \
               jq git python3 python3-pyyaml gawk \
-              findutils diffutils tar gzip curl ca-certificates util-linux shadow-utils binutils nodejs openssl && exit 0
+              findutils diffutils tar gzip curl ca-certificates util-linux shadow-utils binutils nodejs openssl openssh-server && exit 0
             echo "::warning::dnf install failed (attempt ${attempt}); retrying in 20 s"
             sleep 20
           done

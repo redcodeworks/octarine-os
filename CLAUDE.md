@@ -218,9 +218,12 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   (`Restart=on-failure`, `RestartSec=60`); `NetworkManager-wait-online` is enabled. `ujust toggle-updates` and `ujust update` use one table of
   sources (`lib/update-services.sh`: image, flatpak, distrobox, brew update, brew upgrade).
 - No `u2f_keys`, private keys or `.env` in `system_files/` (the build guard and gitleaks reject them). `just` takes positional arguments only.
-- Kernel arguments applied with `rpm-ostree kargs` are PENDING until the reboot, and a `bootc upgrade` before that reboot replaces them
-  (staged from the booted deployment): reboot between applying one and the next image update (`kargs.sh` warns in the recipes). No image
-  ships a kernel argument; `iommu=pt` is opt-in through `ujust virthost-setup`.
+- Kernel arguments: the image ships `usr/lib/bootc/kargs.d/20-octarine-os.toml` with `iommu=pt` and `amdgpu.ppfeaturemask=0xfff7ffff` (the owner's
+  machine; this image has ONE user, so personal system-level settings go straight into the image and home-level config stays in dot-files). `bootc`
+  applies them when a deployment that carries the file is staged and booted. The `hardware-setup` steps `amd-kargs` and `iommu` and `lib/kargs.sh` stay
+  as recipes; arguments applied with `rpm-ostree kargs` are PENDING until the reboot, and a `bootc upgrade` before that reboot replaces them
+  (staged from the booted deployment): reboot between applying one and the next image update (`kargs.sh` warns in the recipes). An argument set by
+  hand that the image now also ships should be removed with `rpm-ostree kargs --delete` to avoid a duplicate.
 - Commits: explicit paths, the message says why, no Co-Authored-By trailer. Never push `main`, never touch `cosign.key`. `AGENTS.md` is a
   notice for outside agents and does not apply to the owner's sessions.
 - Scope: work only inside this repo; anything outside (another repo, a live machine, `rpm-ostree`, `sudo`) is a `Needs from hub:` request.
@@ -302,3 +305,10 @@ Edit `config/image.env` (`IMAGE_NAME`, `REPO_ORGANIZATION`, `IMAGE_DESC`), gener
 `cosign.pub`, create a protected environment `signing` limited to `main` and `testing` with the private key as the `SIGNING_SECRET` secret,
 never commit `cosign.key`, review `build.sh` and `system_files/`, enable Actions and make the GHCR package public. The rulesets for `testing`
 and `main` are applied by the hub (checks listed under "Branching and CI").
+
+## Other personal system defaults (2026-12-20, one user)
+
+- `usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf`: 2048-frame ALSA periods and 512 headroom for the Focusrite Scarlett (pro-audio profile;
+  256 crackled when the CPU was briefly busy). `etc/ssh/sshd_config.d/45-hardening.conf` now also allows key pairs only (`PasswordAuthentication no`,
+  `KbdInteractiveAuthentication no`, `PubkeyAuthentication yes`, `AuthenticationMethods publickey`); sshd stays off. Test: `tests/image/boot-hardware.sh`
+  (TOML parse, bracket balance, `sshd -t` and `sshd -T` against a throwaway host key).
