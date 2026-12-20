@@ -27,7 +27,7 @@ check() {
 	if "$@" >"$root/out" 2>&1; then ok "$d"; else bad "$d"; fi
 }
 lib="$here/system_files/usr/libexec/octarine-os"
-# the source list (octarine-bins keeps the real one in src/scx/schedulers.tsv; the installed manifest has four fields, see tests/install-binaries.sh): a fixture here
+# the source list (the real one is bins/scx/schedulers.tsv; the installed manifest has four fields, see tests/install-binaries.sh): a fixture here
 tsv_src="$root/schedulers-src.tsv"
 printf 'scx_rusty\t\tHybrid scheduler\nscx_lavd\t\tLatency scheduler\nscx_cake\t\tGaming scheduler\nscx_bpfland\t\tInteractive scheduler\nscx_cosmos\t\tLocality scheduler\nscx_flash\t\tDeadline scheduler\nscx_p2dq\t\tPick-two scheduler\n' >"$tsv_src"
 # the instance names come from the manifest source (name without scx_), not from a literal list

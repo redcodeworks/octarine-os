@@ -1,7 +1,7 @@
 name: Bins image
 # Builds ghcr.io/redcodeworks/octarine-os-bins (the prebuilt binaries: sched_ext schedulers, extest, Ghostty; source in bins/), signs it with the repository key
-# and moves its `testing` tag. NOT part of the OS image build: build.yml neither waits for it nor depends on it (until the pin switch the OS image pins the old
-# octarine-bins digest, afterwards it pins a digest of THIS image). Nothing here is a required check.
+# and moves its `testing` tag. NOT part of the OS image build: build.yml neither waits for it nor depends on it (the OS image pins a digest of THIS image, bumped by hand
+# with `just bins-bump` after a build here has signed one). Nothing here is a required check.
 #
 # Triggers: a push to `testing` that touches bins/, this workflow or its scripts (the paths filter is only here: no ruleset requires a check of this workflow),
 # and a manual dispatch (unfiltered, always builds). There is no pull_request trigger: no image is built on a dev branch. A dispatch from a branch other than

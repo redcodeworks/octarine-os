@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs the prebuilt binaries into the image tree. Run by build.sh; the Containerfile bind-mounts the published
-# octarine-bins image (built and signed by the octarine-bins repository, pinned by digest in the Containerfile) at /binaries (BINARIES_ROOT
-# overrides the source, DESTDIR the target; both only for the tests). The layout below is a contract with octarine-bins (its CLAUDE.md, "The image
-# layout"): a change goes reader first, so this installer accepts the new layout before octarine-bins writes it. tests/image/install-binaries.sh feeds it a fixture.
+# octarine-os-bins image (built from bins/ and signed by bins.yml, pinned by digest in the Containerfile) at /binaries (BINARIES_ROOT
+# overrides the source, DESTDIR the target; both only for the tests). The layout below is a contract with bins/ (CLAUDE.md, "Prebuilt binaries: build
+# here", and bins/lib/assemble.sh): a change goes reader first, so this installer accepts the new layout before bins/ writes it. tests/image/install-binaries.sh feeds it a fixture.
 #   scx     bin/scx_*, schedulers.tsv (name, path, minimum kernel, description; tab separated, no header),
 #           LICENSES/, SOURCE, BUILDINFO  ->  /usr/bin, /usr/share/octarine-os/schedulers.tsv
 #   extest  lib/libextest.so (32-bit), lib64/libextest.so (64-bit), LICENSES/, SOURCE, BUILDINFO  ->  /usr/lib/extest
@@ -12,7 +12,7 @@
 # texts must ship with the binaries). Nothing is enabled or started.
 #
 # Which components are present is told by /binaries/COMPONENTS (the component names, one per line). Every component is required: the `required` list below
-# must match the components octarine-bins builds, and a component that is missing, unknown or cannot be installed fails the build.
+# must match the components bins/components.tsv builds, and a component that is missing, unknown or cannot be installed fails the build.
 # Only the default image installs binaries (the dx and gx layers have none since 2026-11-18; BINARIES_REQUIRED="" still means an EMPTY list, valid for an empty
 # COMPONENTS). A component the binaries image gets later is unknown here until this reader learns it (reader first). A top-level `packages/` directory in the binaries
 # image (the package lists it carried until 2026-11-18) is not a component and is still allowed.

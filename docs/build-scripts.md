@@ -7,7 +7,7 @@ The shell scripts that turn the Universal Blue base into this image. They are no
   `01-signature-policy.sh`, `04-packages.sh` (package installs and removals), `06-selinux.sh`, `07-branding.sh`, `10-binaries.sh`,
   `17-cleanup.sh` (services), `18-workarounds.sh`, `19-initramfs.sh` and `21-image-identity.sh`, then the helper scripts below. The layout and
   several scripts are derived from Bluefin's `build_files` (Apache-2.0); each derived file says so in its header.
-- `install-binaries.sh` and `gen-schedulers.sh` install the prebuilt programs from the pinned octarine-bins image and generate the scheduler
+- `install-binaries.sh` and `gen-schedulers.sh` install the prebuilt programs from the pinned octarine-os-bins image (built from `bins/`) and generate the scheduler
   registry from their manifest.
 - `install-packages.sh` installs the package lists of one image kind (the text files in `packages/default`);
   to add a package, edit the text file under `packages/default/`.

@@ -3,7 +3,7 @@
 does not own) has to move to its `latest` tag, and rewrites the pin when it has. Used by
 bump_run.py (the weekly workflow bump-pins.yml); run from the weekly workflow through
 bump_run.py. Run from the repository root. Usage: bump_pin.py chunkah (brew and
-octarine-bins are bumped through the `just brew-bump` / `just bins-bump` recipes.)
+octarine-os-bins are bumped through the `just brew-bump` / `just bins-bump` recipes; the latter by hand.)
 
 chunkah (quay.io/coreos/chunkah, pinned in config/chunkah.env as KEY=VALUE lines) is
 verified KEYLESS (the GitHub Actions OIDC issuer and an identity under

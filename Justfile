@@ -130,7 +130,7 @@ build $target_image=image_name $tag=default_tag:
     fi
 
     # The pinned prebuilt binaries image this build installed from (the digest reference: the exact binaries of this image, for a rollback)
-    LABELS+=("--label" "io.github.redcodeworks.octarine-os.binaries=ghcr.io/{{ repo_organization }}/octarine-bins@$(sed -n 's/^ARG BINS_DIGEST=//p' Containerfile)")
+    LABELS+=("--label" "io.github.redcodeworks.octarine-os.binaries=ghcr.io/{{ repo_organization }}/octarine-os-bins@$(sed -n 's/^ARG BINS_DIGEST=//p' Containerfile)")
 
     # Image metadata for https://artifacthub.io/ - This is optional but is highly recommended so we all can get a index of all the custom images
     # The metadata by itself is not going to do anything, you choose if you want your image to be on ArtifactHub or not.
@@ -420,19 +420,28 @@ bins-assemble dir image="octarine-os-bins:dev":
 bins-layout image="octarine-os-bins:dev":
     uv run --frozen --no-dev python -I .github/scripts/80-bins/bins_layout.py "{{ image }}"
 
-# Bump the octarine-bins pin: resolve the digest of a tag (default: latest), verify its cosign signature with keys/octarine-bins.pub, write tag and digest into the Containerfile
+# Bump the octarine-os-bins pin BY HAND: read the digest of octarine-os-bins:testing (the image a bins build on testing just signed), require its cosign signature with cosign.pub, find its <date>-<sha> tag and write BINS_TAG and BINS_DIGEST into the Containerfile (BINS_IMAGE is built from them); any read or verification error stops with the Containerfile unchanged
 [group('Image')]
-bins-bump tag="latest":
+bins-bump:
     #!/usr/bin/env bash
     set -euo pipefail
-    ref="ghcr.io/redcodeworks/octarine-bins"
-    digest=$(skopeo inspect --raw "docker://${ref}:{{ tag }}" | sha256sum | sed 's/ .*//')
-    [[ "${digest}" =~ ^[0-9a-f]{64}$ ]] || { echo "cannot resolve ${ref}:{{ tag }}" >&2; exit 1; }
-    cosign verify --key keys/octarine-bins.pub "${ref}@sha256:${digest}" > /dev/null || { echo "cosign verification failed for ${ref}@sha256:${digest}; the Containerfile is unchanged" >&2; exit 1; }
-    version=$(skopeo inspect --config "docker://${ref}@sha256:${digest}" | jq -r '.config.Labels["org.opencontainers.image.version"] // empty')
-    [[ "${version}" =~ ^[0-9]{8}-[0-9a-f]{7}$ ]] || { echo "the image has no usable org.opencontainers.image.version label ('${version}')" >&2; exit 1; }
+    ref="ghcr.io/redcodeworks/octarine-os-bins"
+    fail() { echo "bins-bump: $*; the Containerfile is unchanged" >&2; exit 1; }
+    raw=$(skopeo inspect --raw "docker://${ref}:testing") || fail "cannot read ${ref}:testing"
+    # the registry's raw manifest bytes carry no trailing newline: hash them exactly
+    digest=$(printf '%s' "${raw}" | sha256sum | sed 's/ .*//')
+    [[ "${digest}" =~ ^[0-9a-f]{64}$ ]] || fail "cannot resolve ${ref}:testing to a digest"
+    cosign verify --key cosign.pub "${ref}@sha256:${digest}" > /dev/null || fail "cosign verification with cosign.pub failed for ${ref}@sha256:${digest}"
+    # the images carry no version label (one digest per content), so the human tag is the <date>-<sha> tag that names this digest
+    tags=$(skopeo list-tags "docker://${ref}" | jq -r '.Tags[]') || fail "cannot list the tags of ${ref}"
+    version=""
+    for t in $(grep -E '^[0-9]{8}-[0-9a-f]{7}$' <<<"${tags}" | sort -r); do
+        other=$(skopeo inspect --raw "docker://${ref}:${t}") || fail "cannot read ${ref}:${t}"
+        if [[ "$(printf '%s' "${other}" | sha256sum | sed 's/ .*//')" == "${digest}" ]]; then version="${t}"; break; fi
+    done
+    [[ -n "${version}" ]] || fail "no <date>-<sha> tag of ${ref} names sha256:${digest}"
     sed -i -e "s/^ARG BINS_TAG=.*/ARG BINS_TAG=${version}/" -e "s/^ARG BINS_DIGEST=.*/ARG BINS_DIGEST=sha256:${digest}/" Containerfile
-    echo "Containerfile now pins ${ref}:${version}@sha256:${digest} (signature valid)"
+    echo "Containerfile now pins ${ref}:${version}@sha256:${digest} (signature valid); review the diff and open the pull request"
 
 # Use this repository's git hooks (ruff format and shfmt of staged files on commit, a gitleaks scan on push)
 [group('Security')]

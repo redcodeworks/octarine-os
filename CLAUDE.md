@@ -24,7 +24,7 @@ history, CI or branching internals. American English. No test reads the README.
 
 ## Layout
 
-- `Containerfile`: stages `brew` (pinned ublue brew files image) and `binaries` (pinned octarine-bins image), `ctx` (build scripts, package
+- `Containerfile`: stages `brew` (pinned ublue brew files image) and `binaries` (pinned octarine-os-bins image), `ctx` (build scripts, package
   lists, system_files, cosign.pub), then `FROM ${BASE_IMAGE}:${FEDORA_VERSION}${BASE_PIN:+@}${BASE_PIN}`, one `RUN` of `build.sh`, and
   `bootc container lint --fatal-warnings`. ARGs sit before the first FROM.
 - `build_files/`: `build.sh` (orchestrator, Bluefin's shape; every file derived from a Bluefin file has a header saying so) and its numbered
@@ -94,22 +94,26 @@ history, CI or branching internals. American English. No test reads the README.
   packages and units.
 - Size guard: an image over 15 GiB fails. Disk: the `Check disk space` step runs the cleanup action only below 60 GiB free.
 
-## Prebuilt binaries (octarine-bins)
+## Prebuilt binaries (octarine-os-bins)
 
-The scx schedulers, the extest libraries and Ghostty are built, signed and promoted by the separate repository `redcodeworks/octarine-bins`
-(Kevin is moving the build into this repository; until that lands the image keeps consuming the pin). `ARG BINS_TAG/BINS_DIGEST/BINS_IMAGE` in
-the Containerfile pin it by digest; `bump-pins.yml` proposes a new digest (verified with `keys/octarine-bins.pub`, `just bins-bump [tag]`
-writes it). `install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
+The scx schedulers, the extest libraries and Ghostty are built from `bins/` by `bins.yml` and published, signed with `cosign.pub`, as
+`ghcr.io/redcodeworks/octarine-os-bins` (the separate octarine-bins repository is no longer the source). `ARG BINS_TAG/BINS_DIGEST/BINS_IMAGE`
+in the Containerfile pin it by digest; `build.yml` verifies the pinned digest with `cosign.pub` on every build. The pin is bumped BY HAND: after
+a bins build on `testing` has signed a new digest, run `just bins-bump` (it reads `octarine-os-bins:testing`, requires `cosign verify --key
+cosign.pub`, writes BINS_TAG and BINS_DIGEST), review the diff and open the pull request; a pin bump is a LATER PR than the bins change that produced
+the image, and it is an ordinary image input (the testing build of that PR is the first OS build with the new binaries). `bump-pins.yml` no
+longer has a bins entry. `keys/octarine-bins.pub` stays for now (older images and rollbacks were verified against it); retire it later.
+`install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
 libraries in THIS image (`ldd`; 32-bit extest needs only libc-level libraries) and records licenses and sources under
 `/usr/share/licenses/octarine-binaries/`. `gen-schedulers.sh` generates the scheduler registry, `scx@` units and polkit rule from the manifest;
-nothing is enabled (preset says disable). A layout change and the pin bump ship in one pull request. Tests: `tests/image/install-binaries.sh`,
+nothing is enabled (preset says disable). A layout change goes reader first. Tests: `tests/image/install-binaries.sh`,
 `schedulers.sh`. `ujust scheduler` picks a scheduler at boot and for GameMode time; helper scripts are in `/usr/libexec/octarine-os/`
 (`scx-*`, `gamemode-start/end`). Details and the trust notes for the polkit rule: archive "Prebuilt binaries", "sched_ext schedulers".
 
-### Prebuilt binaries: build here (in progress, 2026-12-20)
+### Prebuilt binaries: build here (2026-12-20)
 
-`bins/` is the source of the same three binaries, moved from the octarine-bins repository (Kevin, 2026-12-20; that repository and its
-published images stay untouched). Until the pin switch lands the image still pins the OLD octarine-bins digest and ignores `bins/`.
+`bins/` is the source of the three binaries, moved from the octarine-bins repository (Kevin, 2026-12-20; that repository and its
+published images stay untouched). The image pins the digest of `octarine-os-bins` built from it (pin switched the same day).
 - **Layout:** `bins/Containerfile` (one multi-stage build: a stage per component, `assemble`, `FROM scratch`), `components.tsv`, `builder.env`
   (the Fedora builder, pinned by manifest-list digest; a new digest rebuilds everything), `<component>/{upstream.env,build.sh}` (scx also
   `schedulers.tsv`, Ghostty also `zig.env`, `fetch-zig.sh`), `lib/` (parser, `fetch-source.sh`, `stage.sh`, `assemble.sh`). `just bins-build` /
@@ -148,7 +152,7 @@ published images stay untouched). Until the pin switch lands the image still pin
 - Homebrew comes as files from `ghcr.io/ublue-os/brew` (pinned `BREW_TAG/BREW_DIGEST`, `just brew-bump [tag]` verifies with
   `keys/ublue-os-brew-cosign.pub`). First-boot extraction and the 6-hourly `brew update` are on; the 8-hourly `brew upgrade` timer is off
   (our preset wins). `/etc/profile.d/brew.sh` appends brew to the END of PATH.
-- `bump-pins.yml` (Monday 07:41 UTC, schedule runs from `main`): one job and one independent pull request per pin (chunkah, brew, bins), cut
+- `bump-pins.yml` (Monday 07:41 UTC, schedule runs from `main`): one job and one independent pull request per pin (chunkah, brew; the bins pin is bumped by hand, see "Prebuilt binaries"), cut
   from `testing`; merge any subset. Actions are bumped by Dependabot (weekly, into `testing`, 7-day cooldown). Tool versions (cosign, just,
   gitleaks, zizmor), the runner label and keys change by hand. Details: archive "Pin bumps".
 

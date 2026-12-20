@@ -38,7 +38,7 @@ systemctl --global list-unit-files --state=enabled --no-legend --no-pager || tru
 echo "== checks"
 
 warn "no flatpak-preinstall.service enabled (the recipe replaces it)" "! systemctl is-enabled flatpak-preinstall.service 2>/dev/null"
-# prebuilt binaries (the pinned octarine-bins image: scx, extest, ghostty): installed only; whether a scheduler loads is for a real machine to say
+# prebuilt binaries (the pinned octarine-os-bins image: scx, extest, ghostty): installed only; whether a scheduler loads is for a real machine to say
 warn "schedulers.tsv manifest shipped and not empty" "test -s /usr/share/octarine-os/schedulers.tsv"
 for n in $(cut -f1 /usr/share/octarine-os/schedulers.tsv); do
 	warn "scheduler $n is executable and runs --version" "test -x /usr/bin/$n && /usr/bin/$n --version"
@@ -70,7 +70,7 @@ warn "brew tarball present" "test -s /usr/share/homebrew.tar.zst"
 warn "brew profile script present" "test -f /etc/profile.d/brew.sh"
 warn "enabled (global) podman.socket" "systemctl --global is-enabled podman.socket"
 
-# REQUIRED packages (required-fedora.txt of the pinned octarine-bins image, one strict dnf5 transaction): a missing one fails the build. This list repeats that file by hand (the lists
+# REQUIRED packages (required-fedora.txt of packages/default, one strict dnf5 transaction): a missing one fails the build. This list repeats that file by hand (the lists
 # are not in this image); the vendor check below is the OS's own policy and stays here
 # FATAL: the desktop, the audio stack, systemd, flatpak, distrobox, the security-key PAM module and the four compilers (a missing one cannot boot or work);
 # the rest of the strict list is installed by one strict transaction that already fails the build, so a miss here is only drift: warn.
@@ -96,7 +96,7 @@ warn "cockpit-ws RPM is NOT installed (the web service is a container)" "! rpm -
 warn "cockpit-ws Quadlet ships with the floating ws image and registry auto-update" "grep -qx 'Image=quay.io/cockpit/ws:latest' /usr/share/containers/systemd/cockpit-ws.container && grep -qx 'AutoUpdate=registry' /usr/share/containers/systemd/cockpit-ws.container"
 warn "cockpit.service ships and starts cockpit-ws.service" "grep -qx 'Wants=cockpit-ws.service' /usr/lib/systemd/system/cockpit.service"
 warn "cockpit.service and cockpit.socket are not enabled by default" "! systemctl is-enabled cockpit.service 2>/dev/null && ! systemctl is-enabled cockpit.socket 2>/dev/null"
-# OPTIONAL packages (optional-fedora.txt and optional-negativo17.txt of the pinned octarine-bins image): informational only, never fail (the missing list is reported below)
+# OPTIONAL packages (optional-fedora.txt and optional-negativo17.txt of packages/default): informational only, never fail (the missing list is reported below)
 for p in gstreamer1-plugins-bad gstreamer1-plugins-ugly fish gum niri noctalia btrfs-assistant nautilus-python wtype socat gnome-shell-extension-gsconnect gnome-shell-extension-appindicator gnome-shell-extension-auto-move-windows \
 	gnome-shell-extension-caffeine gnome-shell-extension-dash-to-dock gpaste gnome-shell-extension-gpaste \
 	nautilus-gsconnect cockpit-system cockpit-podman cockpit-storaged cockpit-networkmanager \
@@ -116,7 +116,7 @@ else
 fi
 # removed from the image (2026-11-13): the owner installs these as user extensions; they must not be shipped
 warn "Just Perfection, ddterm and Freon are not shipped (packages and extension directories)" "! rpm -q gnome-shell-extension-just-perfection gnome-shell-extension-ddterm gnome-shell-extension-freon >/dev/null 2>&1 && ! ls -d /usr/share/gnome-shell/extensions/just-perfection-desktop@just-perfection /usr/share/gnome-shell/extensions/ddterm@amezin.github.com /usr/share/gnome-shell/extensions/freon@UshakovVasilii_Github.yahoo.com >/dev/null 2>&1"
-echo "== optional packages missing (written by the octarine-bins installer through build.sh, empty is good)"
+echo "== optional packages missing (written by install-packages.sh through build.sh, empty is good)"
 cat /usr/share/octarine-os/optional-packages-missing 2>/dev/null || true
 warn "optional-packages-missing file exists" "test -f /usr/share/octarine-os/optional-packages-missing"
 warn "zsh login files source /etc/profile (brew.sh relies on it)" "grep -q /etc/profile /etc/zprofile"

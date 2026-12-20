@@ -4,7 +4,7 @@
 
 set -eoux pipefail
 
-# The signed files-only octarine-bins image (built by the octarine-bins repository), pinned by digest in the Containerfile and bind-mounted
+# The signed files-only octarine-os-bins image (built from bins/ by bins.yml), pinned by digest in the Containerfile and bind-mounted
 # at /binaries; install-binaries.sh installs them (checks, layout and licenses are described there). Installed only:
 # no unit, no preset, nothing is started.
 /ctx/install-binaries.sh

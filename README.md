@@ -136,7 +136,7 @@ The shipped niri key bindings and defaults follow niri's own default configurati
 
 The image ships prebuilt [extest](https://github.com/Supreeeme/extest) libraries (by Supreeeme and contributors, MIT license, built
 from the owner's fork) that `ujust gaming-setup` installs for Steam, and the [sched_ext schedulers](https://github.com/sched-ext/scx)
-(scx, GPL-2.0, by the sched-ext authors); the license texts and source records are in `/usr/share/licenses/octarine-binaries/`. They are built in the owner's separate octarine-bins repository; if they cannot be installed the build fails (nothing new is published, the previous image stays).
+(scx, GPL-2.0, by the sched-ext authors); the license texts and source records are in `/usr/share/licenses/octarine-binaries/`. They are built from this repository's `bins/` directory; if they cannot be installed the build fails (nothing new is published, the previous image stays).
 
 
 The Cockpit web service units are derived from [ucore](https://github.com/ublue-os/ucore) (Universal Blue, Apache-2.0).

@@ -338,8 +338,8 @@ jobs:
           uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key keys/ublue-os-brew-cosign.pub "${BREW_PIN}" > /dev/null
           echo "Signature of ${BREW_PIN} is valid"
 
-      # The prebuilt binaries image (octarine-bins, built and signed by the octarine-bins repository with its own key) is pinned by digest in the Containerfile
-      # (ARG BINS_DIGEST, changed only by a bump PR). Every build verifies the PINNED digest with keys/octarine-bins.pub, logs the reference and sets the
+      # The prebuilt binaries image (octarine-os-bins, built from bins/ by bins.yml and signed with this repository's key) is pinned by digest in the Containerfile
+      # (ARG BINS_DIGEST, changed only by a bump PR). Every build verifies the PINNED digest with cosign.pub, logs the reference and sets the
       # image label to it (`just build` reads the pin itself): a hand-edited digest cannot ship unverified. No `latest` is read here.
       - name: Set up cosign (binaries image)
         uses: ./.github/actions/setup-tool
@@ -358,9 +358,9 @@ jobs:
           tag=$(sed -n 's/^ARG BINS_TAG=//p' Containerfile)
           digest=$(sed -n 's/^ARG BINS_DIGEST=//p' Containerfile)
           [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::BINS_DIGEST in the Containerfile is missing or malformed"; exit 1; }
-          ref="ghcr.io/redcodeworks/octarine-bins@${digest}"
-          uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key keys/octarine-bins.pub "${ref}" > /dev/null || { echo "::error::the signature of ${ref} does not verify with keys/octarine-bins.pub"; exit 1; }
-          echo "Binaries image pinned: ghcr.io/redcodeworks/octarine-bins:${tag}@${digest} (signature valid)"
+          ref="ghcr.io/redcodeworks/octarine-os-bins@${digest}"
+          uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key cosign.pub "${ref}" > /dev/null || { echo "::error::the signature of ${ref} does not verify with cosign.pub"; exit 1; }
+          echo "Binaries image pinned: ghcr.io/redcodeworks/octarine-os-bins:${tag}@${digest} (signature valid)"
 
       # Fail early and clearly if the base image (BASE_IMAGE:FEDORA_VERSION, see the env block) cannot be pulled
       - name: Check the base image can be pulled

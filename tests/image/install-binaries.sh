@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Runs the REAL build_files/install-binaries.sh against a small fixture in the documented octarine-bins layout. The writer of that layout is another
-# repository (octarine-bins builds the image; the contract is mirrored in its CLAUDE.md, section "The image layout"): /binaries/<name>/ per component,
+# Runs the REAL build_files/install-binaries.sh against a small fixture in the documented bins layout. The writer of that layout is bins/ (bins.yml; CLAUDE.md, "Prebuilt binaries: build here"): /binaries/<name>/ per component,
 # COMPONENTS (names, one per line), LICENSES/, SOURCE and BUILDINFO, scx/schedulers.tsv (four tab separated fields), ghostty/FILES. The fixture lives here,
-# so a layout change in octarine-bins must be accepted by the installer first (reader first) and this fixture then follows it.
+# so a layout change in bins/ must be accepted by the installer first (reader first) and this fixture then follows it.
 # Needs: bash, awk, tar. Run: tests/image/install-binaries.sh
 set -uo pipefail
 here=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)

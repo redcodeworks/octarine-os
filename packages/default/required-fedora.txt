@@ -1,4 +1,4 @@
-# REQUIRED packages of the octarine-os image (ghcr.io/redcodeworks/octarine-bins, /packages/required-fedora.txt): Fedora's own repositories, ONE strict dnf5
+# REQUIRED packages of the octarine-os image (formerly built into the octarine-bins image): Fedora's own repositories, ONE strict dnf5
 # transaction (installer/install.sh): a name that cannot be installed fails the build instead of shipping an image without something that must be there.
 # Standing policy: only Fedora packages here (octarine-os's smoke test checks that every one has the RPM vendor "Fedora Project"); anything from another source
 # goes into an optional list, or, when the image cannot work without it, into required-negativo17.txt / required-copr.txt by a decision of the owner.
