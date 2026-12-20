@@ -1,0 +1,78 @@
+# The owner's own Flatpak apps (one user: personal, system-level choices go into the image). Installed by `ujust flatpak-preinstall` with the other lists.
+# Not here on purpose: Steam, Lutris, ProtonUp-Qt and LACT (installed by `ujust gaming-setup` / hardware-setup), Gear Lever (user-setup) and the apps of the other lists.
+
+# chat
+[Flatpak Preinstall com.discordapp.Discord]
+Branch=stable
+
+# game-stream client for the Sunshine host
+[Flatpak Preinstall com.moonlight_stream.Moonlight]
+Branch=stable
+
+# file sync
+[Flatpak Preinstall com.nextcloud.desktopclient.nextcloud]
+Branch=stable
+
+# music player
+[Flatpak Preinstall com.plexamp.Plexamp]
+Branch=stable
+
+# chat
+[Flatpak Preinstall com.slack.Slack]
+Branch=stable
+
+# Steam remote play client
+[Flatpak Preinstall com.valvesoftware.SteamLink]
+Branch=stable
+
+# Tailscale tray client
+[Flatpak Preinstall dev.deedles.Trayscale]
+Branch=stable
+
+# game-stream host (the image ships its firewall service and input rules, not the program)
+[Flatpak Preinstall dev.lizardbyte.app.Sunshine]
+Branch=stable
+
+# feed reader
+[Flatpak Preinstall io.gitlab.news_flash.NewsFlash]
+Branch=stable
+
+# Stream Deck control
+[Flatpak Preinstall me.amankhanna.opendeck]
+Branch=stable
+
+# second browser
+[Flatpak Preinstall org.chromium.Chromium]
+Branch=stable
+
+# client for the Cockpit web console
+[Flatpak Preinstall org.cockpit_project.CockpitClient]
+Branch=stable
+
+# install media writer
+[Flatpak Preinstall org.fedoraproject.MediaWriter]
+Branch=stable
+
+# emulation front end
+[Flatpak Preinstall org.libretro.RetroArch]
+Branch=stable
+
+# PipeWire/Pulse volume control
+[Flatpak Preinstall org.pulseaudio.pavucontrol]
+Branch=stable
+
+# chat
+[Flatpak Preinstall org.signal.Signal]
+Branch=stable
+
+# chat
+[Flatpak Preinstall org.telegram.desktop]
+Branch=stable
+
+# Apple Music client (needs its own license authorization)
+[Flatpak Preinstall sh.cider.Cider]
+Branch=stable
+
+# media player
+[Flatpak Preinstall tv.plex.PlexDesktop]
+Branch=stable
