@@ -75,7 +75,7 @@ warn "enabled (global) podman.socket" "systemctl --global is-enabled podman.sock
 # FATAL: the desktop, the audio stack, systemd, flatpak, distrobox, the security-key PAM module and the four compilers (a missing one cannot boot or work);
 # the rest of the strict list is installed by one strict transaction that already fails the build, so a miss here is only drift: warn.
 CRITICAL="gdm gnome-shell mutter pipewire systemd flatpak distrobox pam-u2f gcc gcc-c++ make binutils"
-NONCRITICAL="wireplumber ptyxis snapper fuse-libs tailscale gnome-shell-extension-user-theme borgbackup steam-devices zsh jq skopeo solaar-udev wine-core wine-mono"
+NONCRITICAL="wireplumber ptyxis snapper fuse-libs tailscale gnome-shell-extension-user-theme borgbackup steam-devices zsh jq skopeo solaar-udev"
 for p in $CRITICAL; do check "package $p" "rpm -q $p"; done
 for p in $NONCRITICAL; do warn "package $p" "rpm -q $p"; done
 for p in $CRITICAL $NONCRITICAL; do
