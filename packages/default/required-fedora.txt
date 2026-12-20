@@ -26,6 +26,12 @@ gnome-shell-extension-user-theme
 steam-devices
 solaar-udev
 
+# --- Game streaming (Sunshine from the octarine-bins image) ---
+# libminiupnpc.so.21 is the one library the Sunshine binary needs that the base does not carry (checked against the published image on 2026-12-20). REQUIRED, not
+# optional: install-binaries.sh fails the build on a missing library when sunshine is present, and an optional package that failed to install would only be
+# noticed there, with a misleading hint. It is a small Fedora package, so a rename stops the build at the package step with the name in the message.
+miniupnpc
+
 # --- Compilers and linker ---
 gcc
 gcc-c++

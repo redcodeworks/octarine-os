@@ -8,6 +8,11 @@
 #   extest  lib/libextest.so (32-bit), lib64/libextest.so (64-bit), LICENSES/, SOURCE, BUILDINFO  ->  /usr/lib/extest
 #   ghostty root/usr/... (the whole tree Ghostty's `zig build --prefix /usr` installed, listed in FILES), LICENSES/, SOURCE,
 #           BUILDINFO  ->  /usr (never over a file the image already has: a conflict fails the build)
+#   sunshine root/usr/... (the tree of upstream's `--prefix /usr` install: usr/bin/sunshine, the systemd USER unit (installed, not enabled), the udev
+#           rules and modules-load file, desktop files, icon, metainfo, usr/share/sunshine), FILES, LICENSES/, SOURCE, BUILDINFO  ->  /usr, same
+#           conflict rule as ghostty; then `setcap cap_sys_admin,cap_sys_nice+p /usr/bin/sunshine`, checked with getcap. NOT in the `required` list
+#           yet: it is installed and checked strictly when the binaries image carries it and ignored when it does not (add it to `required` once
+#           `latest` of octarine-bins has it). Its one extra runtime library, libminiupnpc, comes from the miniupnpc package (required list).
 # The license texts, source and build records go to /usr/share/licenses/octarine-binaries/<component>/ (the GPL-2.0 and MIT
 # texts must ship with the binaries). Nothing is enabled or started.
 #
@@ -84,38 +89,58 @@ install_extest() {
 	elfs[extest]+=" ${dest}/usr/lib/extest/lib/libextest.so ${dest}/usr/lib/extest/lib64/libextest.so"
 	installed_note[extest]="libextest.so (32-bit and 64-bit)"
 }
-install_ghostty() {
-	local g=${root}/ghostty f list=() skipped=()
-	test -x "${g}/root/usr/bin/ghostty" && test -s "${g}/FILES" || {
-		echo "ghostty lacks root/usr/bin/ghostty or FILES" >&2
+# A component that ships a whole `usr/` tree (root/usr/..., FILES lists every path): ghostty and sunshine. Never over a file the image already has (a conflict
+# fails the build); $3 is a glob of paths whose existing image copy is kept silently (ghostty: terminfo). Args: component, main binary under root/, keep-glob.
+install_tree() {
+	local c=$1 bin=$2 keep=$3 g=${root}/$1 f list=() skipped=()
+	test -x "${g}/root/${bin}" && test -s "${g}/FILES" || {
+		echo "${c} lacks root/${bin} or FILES" >&2
 		return 1
 	}
 	while IFS= read -r f; do
 		[[ "${f}" == usr/* && "${f}" != *..* ]] || {
-			echo "ghostty FILES holds a path outside usr/: ${f}" >&2
+			echo "${c} FILES holds a path outside usr/: ${f}" >&2
 			return 1
 		}
 		test -e "${g}/root/${f}" || test -L "${g}/root/${f}" || {
-			echo "ghostty FILES lists ${f}, which is not in the image" >&2
+			echo "${c} FILES lists ${f}, which is not in the image" >&2
 			return 1
 		}
 		if test -e "${dest}/${f}" || test -L "${dest}/${f}"; then
-			# the terminfo entries ghostty and xterm-ghostty are already in the base (ncurses-term): the image's own file stays, it is the same
+			# ghostty: the terminfo entries ghostty and xterm-ghostty are already in the base (ncurses-term): the image's own file stays, it is the same
 			# terminal description; any other file the image already has is a real conflict
-			if [[ "${f}" == usr/share/terminfo/* ]]; then
+			if [[ -n "${keep}" && "${f}" == ${keep} ]]; then
 				skipped+=("${f}")
 				continue
 			fi
-			echo "ghostty would overwrite ${f}, which the image already has" >&2
+			echo "${c} would overwrite ${f}, which the image already has" >&2
 			return 1
 		fi
 		list+=("${f}")
 	done <"${g}/FILES"
-	[[ ${#skipped[@]} -eq 0 ]] || echo "ghostty: kept the image's own terminfo: ${skipped[*]}"
+	[[ ${#skipped[@]} -eq 0 ]] || echo "${c}: kept the image's own files: ${skipped[*]}"
 	printf '%s\n' "${list[@]}" | tar -C "${g}/root" -cf - -T - | tar -C "${dest:-/}" -xf -
-	for f in "${list[@]}"; do track ghostty "${dest}/${f}"; done
-	elfs[ghostty]+=" ${dest}/usr/bin/ghostty"
-	installed_note[ghostty]="${#list[@]} files under /usr (${#skipped[@]} terminfo files of the image kept)"
+	for f in "${list[@]}"; do track "${c}" "${dest}/${f}"; done
+	elfs[${c}]+=" ${dest}/${bin}"
+	installed_note[${c}]="${#list[@]} files under /usr (${#skipped[@]} of the image kept)"
+}
+install_ghostty() { install_tree ghostty usr/bin/ghostty 'usr/share/terminfo/*'; }
+# Sunshine (game-streaming host for Moonlight). The user unit is installed, NOT enabled. A FROM scratch image cannot carry file capabilities, so they are
+# set here, after the copy (a later cp or tar without xattrs would drop them): KMS/DRM capture needs CAP_SYS_ADMIN, the scheduler priority CAP_SYS_NICE; the
+# binary raises them itself (permitted only, +p, as upstream's RPM does). BINARIES_SETCAP and BINARIES_GETCAP replace the tools (tests).
+install_sunshine() {
+	local bin=${dest}/usr/bin/sunshine caps
+	install_tree sunshine usr/bin/sunshine "" || return 1
+	${BINARIES_SETCAP:-setcap} cap_sys_admin,cap_sys_nice+p "${bin}" || {
+		echo "setcap failed on ${bin}" >&2
+		return 1
+	}
+	caps=$(${BINARIES_GETCAP:-getcap} "${bin}") || true
+	[[ "${caps}" == *cap_sys_admin* && "${caps}" == *cap_sys_nice* ]] || {
+		echo "${bin} has no file capabilities after setcap: '${caps}'" >&2
+		return 1
+	}
+	echo "sunshine: ${caps}"
 }
 declare -A installed_note
 

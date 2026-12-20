@@ -127,7 +127,16 @@ cat /usr/share/octarine-os/optional-packages-missing 2>/dev/null || true
 warn "optional-packages-missing file exists" "test -f /usr/share/octarine-os/optional-packages-missing"
 echo "== binaries components skipped (octarine-bins ships them, this image has no reader yet; absent is good)"
 cat /usr/share/octarine-os/binaries-skipped 2>/dev/null || true
-warn "no octarine-bins component was skipped as unknown ($(tr '\n' ' ' </usr/share/octarine-os/binaries-skipped 2>/dev/null)): add its reader to install-binaries.sh" "! test -s /usr/share/octarine-os/binaries-skipped"
+warn "no octarine-bins component was skipped as unknown ($(cat /usr/share/octarine-os/binaries-skipped 2>/dev/null | tr '\n' ' ')): add its reader to install-binaries.sh" "! test -s /usr/share/octarine-os/binaries-skipped"
+# Sunshine (octarine-bins component; installed only when the binaries image carries it, so its license directory is the marker). Warn, never fatal: a
+# missing capability breaks KMS capture only, a missing file breaks game streaming only, neither stops boot or updates.
+if test -d /usr/share/licenses/octarine-binaries/sunshine; then
+	warn "sunshine binary and user unit are installed" "test -x /usr/bin/sunshine && test -f /usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service"
+	warn "sunshine udev rules and modules-load file are installed" "test -f /usr/lib/udev/rules.d/60-sunshine.rules && test -f /usr/lib/modules-load.d/60-sunshine.conf"
+	warn "sunshine has its file capabilities (cap_sys_admin, cap_sys_nice: KMS capture)" "getcap /usr/bin/sunshine | grep cap_sys_admin | grep -q cap_sys_nice"
+else
+	echo "INFO sunshine not in the binaries image (installed once octarine-bins promotes it)"
+fi
 warn "zsh login files source /etc/profile (brew.sh relies on it)" "grep -q /etc/profile /etc/zprofile"
 warn "skel zshrc" "test -s /etc/skel/.zshrc"
 check "sudo keeps a wheel rule" "grep -qE \"^%wheel[[:space:]]\" /etc/sudoers"
