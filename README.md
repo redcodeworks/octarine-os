@@ -49,9 +49,6 @@ Added by this image:
 **Compilers and build tools**
 - `gcc`, `g++`, `make` and the `binutils` linker: compile and link small programs
 
-**Windows compatibility**
-- Wine with Wine Mono: runs Windows software
-
 **Homebrew**
 - Installed on first boot: command-line tools from Homebrew
 
