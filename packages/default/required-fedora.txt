@@ -7,7 +7,7 @@
 # distrobox, ffmpeg, pam-u2f and solaar-udev already ship in silverblue-main (dnf5 skips what is installed); they are named anyway so they stay if the base drops one.
 # solaar-udev: the Logitech udev rules for the Solaar Flatpak and any host-side Solaar (the Solaar GUI package is NOT in the image).
 # gcc, gcc-c++, make and binutils (the linker ld, ar, as): compilers and a linker are useful on any image, not only a developer one (owner, 2026-11-14). dnf5 adds
-# glibc-devel, libstdc++-devel, libxcrypt-devel and kernel-headers as dependencies. cmake, ninja, meson and the development-tools group are in the dx list.
+# glibc-devel, libstdc++-devel, libxcrypt-devel and kernel-headers as dependencies. cmake, ninja, meson and the development-tools group are not in this image (they were in the retired dx list).
 
 # --- Security, login and backup ---
 pam-u2f
@@ -25,11 +25,6 @@ skopeo
 gnome-shell-extension-user-theme
 steam-devices
 solaar-udev
-
-# --- Windows compatibility ---
-# wine: a native host Wine with Wine Mono for running Windows software (apps and tools that look for a system Wine rather than the Flatpak).
-# About 2 GiB installed (wine-core 1.4 GiB, wine-mono 311 MiB, a GM soundfont 142 MiB); Fedora 45's Wine is 64-bit only. Undo: remove this line.
-wine
 
 # --- Compilers and linker ---
 gcc

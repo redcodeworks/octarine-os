@@ -59,11 +59,8 @@ export HW_EXPORT_DIR="$root/exportbin" HW_KFD="$root/m/kfd" OCTARINE_BOX_EXPORT_
 export OCTARINE_MENU_LIB="$here/system_files/usr/share/octarine-os/lib/menu.sh" OCTARINE_KARGS_LIB="$here/system_files/usr/share/octarine-os/lib/kargs.sh"
 export OCTARINE_UJUST="$bin/ujust" HW_RETRY_WAIT=0
 
-osrel="$root/os-release"
-echo 'IMAGE_ID="octarine-os"' >"$osrel"
-export OCTARINE_OS_RELEASE="$osrel"
 
-# a machine: AMD GPU (amdgpu loaded), amd-pstate active, TPM, EFI, LUKS volume, a security key; no NVIDIA, no dx
+# a machine: AMD GPU (amdgpu loaded), amd-pstate active, TPM, EFI, LUKS volume, a security key
 rm -rf "$root/m"
 mkdir -p "$root/m"
 card() {
@@ -79,9 +76,9 @@ echo "quiet" >"$root/m/cmdline"
 echo 4294950911 >"$root/m/ppfm"
 : >"$root/m/key.der"
 mkdir -p "$root/m/modload"
-export OCTARINE_SYSFS_DRM="$root/m/drm" HW_AMDGPU_MODULE="$root/m/amdgpu" HW_NVIDIA_MODULE="$root/m/no-nvidia" \
+export OCTARINE_SYSFS_DRM="$root/m/drm" HW_AMDGPU_MODULE="$root/m/amdgpu" \
 	GAMING_SETUP_PSTATE_STATUS="$root/m/pstate" OCTARINE_TPM_DEVICE="$root/m/tpm" HW_EFI="$root/m/efi" HW_SB_KEY="$root/m/key.der" \
-	HW_DEV_JUST="$root/m/no-dev.just" HW_KVM="$root/m/no-kvm" OCTARINE_MODULES_LOAD_DIR="$root/m/modload" \
+	HW_KVM="$root/m/no-kvm" OCTARINE_MODULES_LOAD_DIR="$root/m/modload" \
 	HW_U2F_KEYS="$root/m/u2f_keys" HW_PPFEATUREMASK="$root/m/ppfm" HW_CMDLINE="$root/m/cmdline" HW_HIDRAW_GLOB="$root/m/hidraw*" \
 	XDG_CONFIG_HOME="$root/home/.config"
 export FAKE_FSTYPES="crypto_LUKS" FAKE_USB=1
@@ -108,10 +105,6 @@ check "a failing sudo: no retry, FAILED, exit 1" bash -c "[ $rc = 1 ] && grep -q
 echo "existing" >"$root/m/u2f_keys"
 run --only fido-key --yes
 check "an existing key file is never overwritten" bash -c "[ \"\$(cat '$root/m/u2f_keys')\" = existing ] && ! grep -q pamu2fcfg '$LOG'"
-echo 'IMAGE_ID="octarine-os-nvidia"' >"$root/os-release-nv"
-card card1 0x10de
-OCTARINE_OS_RELEASE="$root/os-release-nv" run --yes
-check "NVIDIA image: --yes enrolls the Secure Boot key when it is not enrolled" logged "ujust enroll-secure-boot-key"
 mk gum 'echo "gum $*" >>"$LOG"; exit 0'
 : >"$LOG"
 OCTARINE_MENU_FORCE_TTY=1 PATH="$bin:$PATH" just --justfile "$justfile" hardware-setup >"$root/out" 2>&1 </dev/null

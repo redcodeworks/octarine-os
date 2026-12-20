@@ -13,9 +13,7 @@ sudo bootc switch ghcr.io/redcodeworks/octarine-os:latest
 sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os:latest
 ```
 
-For a variant (the developer image `octarine-os-dx`, the gamer image `octarine-os-gx`, the NVIDIA images) or a channel (`testing`), use
-`ujust switch-image` once the image is running; `ujust switch-image --list` shows what exists, and
-[image-variants.md](image-variants.md) says what each variant is for.
+For the `testing` channel, use `ujust switch-image testing` once the image is running; `ujust switch-image --list` shows what is published.
 
 To go back to the previous deployment: `sudo bootc rollback`, then reboot.
 
@@ -36,11 +34,9 @@ skip any step:
 - `ujust user-setup`: checklist for a new user (groups, login shell, Flatpak access, fonts, terminal profile).
 - `ujust niri-setup`: sets up the niri session in your home directory.
 - `ujust hardware-setup`: vendor and hardware steps; steps for hardware your machine lacks are hidden.
-- `ujust gaming-setup`: checklist for Steam, Lutris, gamescope, MangoHud and GameMode tuning (on the gx image Steam and the layers are installed already, those steps are skipped).
+- `ujust gaming-setup`: checklist for Steam, Lutris, gamescope, MangoHud and GameMode tuning.
 - `ujust toggle-updates`, then `ujust update`: choose which sources update automatically, and update them.
-- `ujust dev` (dx image only): developer setup checklist.
-- `ujust datastore-install` (dx image only): optional, downloads the signed datastore bundle (PostgreSQL, Valkey, SeaweedFS, Kafka as rootless containers).
-- `ujust datastore-box-create` (dx image only): optional, the newer alternative: the same four services as units inside one distrobox (`ujust datastore-box setup`, then `start`). Pick one of the two; they use the same ports. Moving from the container recipes to the box is a manual cutover, see "Datastore box" in `docs/image-variants.md`.
+- `ujust virthost-setup`: turns the machine into a KVM/libvirt host (VM hosting packages are in the image).
 
 `ujust --list` shows every recipe.
 

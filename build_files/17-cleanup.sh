@@ -12,7 +12,7 @@ set -eoux pipefail
 #   sudo systemctl enable --now tailscaled
 # The Cockpit web service is the cockpit-ws container (a Quadlet, as in ucore); cockpit.service, which starts it, is left off too:
 #   sudo systemctl enable --now cockpit.service
-# The VM-hosting set (libvirt, QEMU, cockpit-machines) is not in this image; the dx variant installs it and relies on
+# The VM-hosting set (libvirt, QEMU, cockpit-machines) is an optional package list of this image (packages/default/optional-fedora.txt) and relies on
 # libvirt's packaged presets and socket activation. The base image already enables automatic update staging (rpm-ostreed-automatic.timer).
 # The Flatpak preinstall list is installed by `ujust flatpak-preinstall` from a desktop session, not by a boot unit:
 # a root service has no session bus, and on a stock-installed machine the fedora OCI remote needs one.

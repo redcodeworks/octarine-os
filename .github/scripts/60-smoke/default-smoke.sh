@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test of the default octarine-os image, run INSIDE the freshly built image (build.yml mounts this
-# file and runs it with bash; the dx and gx variants have .github/scripts/60-smoke/dx-smoke.sh and gx-smoke.sh).
+# file and runs it with bash).
 #
 # Environment: REF (registry path of the image, for the signature policy), BASE_TAG (the base tag the build resolved).
 # Two tiers (Kevin, 2026-12-20, after the daily build of 2026-12-15 failed on an exact os-release ID and a GNOME extension the changed
@@ -8,8 +8,8 @@
 #   `check "<description>" "<command>"`  FATAL: a failure fails the build. Only what would leave a machine that cannot boot, cannot update,
 #                                         locks the user out (sudo, polkit, PAM) or breaks the signature policy.
 #   `warn  "<description>" "<command>"`  NON-FATAL: prints WARN and a GitHub `::warning::` annotation (and a line in $GITHUB_STEP_SUMMARY when
-#                                         that variable is set, which build.yml does not pass into the container: the annotation is the
-#                                         visible part), never sets `fail`. For everything that only reflects the base's or a third
+#                                         that variable is set; build.yml does not pass it into the container but copies the WARN and FAIL
+#                                         lines of the output into the job summary itself), never sets `fail`. For everything that only reflects the base's or a third
 #                                         party's cosmetics or drift. When in doubt: FATAL if it could lock the user out or stop an update, else warn.
 # Both run the command under eval, so quote it as ONE string (tests/check-call-shape.sh guards joined strings, which would pass vacuously).
 # Run order matters nowhere; every failure and warning is listed, exit 1 at the end only when a `check` failed.
@@ -75,7 +75,7 @@ warn "enabled (global) podman.socket" "systemctl --global is-enabled podman.sock
 # FATAL: the desktop, the audio stack, systemd, flatpak, distrobox, the security-key PAM module and the four compilers (a missing one cannot boot or work);
 # the rest of the strict list is installed by one strict transaction that already fails the build, so a miss here is only drift: warn.
 CRITICAL="gdm gnome-shell mutter pipewire systemd flatpak distrobox pam-u2f gcc gcc-c++ make binutils"
-NONCRITICAL="wireplumber ptyxis snapper fuse-libs tailscale gnome-shell-extension-user-theme borgbackup steam-devices zsh jq skopeo solaar-udev wine-core wine-mono"
+NONCRITICAL="wireplumber ptyxis snapper fuse-libs tailscale gnome-shell-extension-user-theme borgbackup steam-devices zsh jq skopeo solaar-udev"
 for p in $CRITICAL; do check "package $p" "rpm -q $p"; done
 for p in $NONCRITICAL; do warn "package $p" "rpm -q $p"; done
 for p in $CRITICAL $NONCRITICAL; do
@@ -85,10 +85,11 @@ done
 # Solaar is not in the image; solaar-udev keeps the Logitech device permissions (including uinput) for a Solaar Flatpak the user installs
 warn "the Solaar GUI package is NOT installed" "! rpm -q solaar"
 warn "solaar-udev rules are present and carry the uinput line" "grep -q uinput /usr/lib/udev/rules.d/42-logitech-unify-permissions.rules"
-# The VM-hosting set lives in the dx variant only: the meta packages must be absent here (the libguestfs tools stay)
-for p in libvirt qemu-kvm cockpit-machines virt-manager virt-viewer libvirt-nss; do
-	warn "VM-hosting package $p is NOT installed (dx only)" "! rpm -q $p"
+# The VM-hosting set (optional list, packages/default/optional-fedora.txt): `ujust virthost-setup` needs libvirt; a missing optional package is also in optional-packages-missing
+for p in libvirt qemu-kvm virt-install swtpm edk2-ovmf; do
+	warn "VM-hosting package $p is installed (optional list)" "rpm -q $p"
 done
+warn "the virthost-setup recipe file ships and the main justfile imports it" "test -s /usr/share/ublue-os/just/75-octarine-virthost.just && grep -qF 75-octarine-virthost.just /usr/share/ublue-os/justfile"
 warn "libguestfs tools stay (guestfish)" "rpm -q guestfs-tools"
 # The Cockpit web service is a container started by a Quadlet (ucore style): the RPM web service must not come back, the units ship and stay off
 warn "cockpit-ws RPM is NOT installed (the web service is a container)" "! rpm -q cockpit-ws"
@@ -136,12 +137,6 @@ warn "pretty name has name and image id" "grep -qE '^PRETTY_NAME=\"octarineOS \(
 
 check "signature policy parses" "python3 -m json.tool /etc/containers/policy.json"
 check "signature policy covers this image" "grep -q $REF /etc/containers/policy.json"
-check "signature policy also covers the NVIDIA variant repository" "grep -q $REF-nvidia /etc/containers/policy.json"
-check "signature policy also covers the dx variant repository" "grep -q $REF-dx /etc/containers/policy.json"
-check "signature policy also covers the NVIDIA dx repository" "grep -q $REF-nvidia-dx /etc/containers/policy.json"
-check "signature policy also covers the gx variant repository (not published yet)" "grep -q $REF-gx /etc/containers/policy.json"
-check "signature policy also covers the NVIDIA gx repository" "grep -q $REF-nvidia-gx /etc/containers/policy.json"
-check "signature policy also covers the dx-gx repository" "grep -q $REF-dx-gx /etc/containers/policy.json"
 warn "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE fedora: the base became Fedora Remix on 2026-12-15)" "( . /etc/os-release; [ \"\$ID\" = fedora ] || { [ \"\$ID\" = fedora-remix ] && case \" \$ID_LIKE \" in *\" fedora \"*) true;; *) false;; esac; } )"
 warn "release matches a numeric base tag ($BASE_TAG)" "case \"$BASE_TAG\" in [0-9]*) grep -qx \"VERSION_ID=$BASE_TAG\" /etc/os-release;; esac"
 check "sudoers valid" "visudo -c"

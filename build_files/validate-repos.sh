@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails the image build when a package repository is enabled that this image does not expect (the idea of Bluefin's
-# validate-repos.sh); since 2026-12-20 (Kevin) only for a repository that is neither Fedora's nor Universal Blue's, see "Two tiers" below. Run late in every image build (build.sh, dx.sh, nvidia.sh), after the last package install and before
+# validate-repos.sh); since 2026-12-20 (Kevin) only for a repository that is neither Fedora's nor Universal Blue's, see "Two tiers" below. Run late in every image build (build.sh), after the last package install and before
 # final-cleanup.sh. Without it, a COPR or vendor repository that a package scriptlet or a `dnf5 config-manager` call left enabled
 # would ship in the image and quietly change what `rpm-ostree install` and the update tooling can fetch.
 #

@@ -13,11 +13,7 @@ The wider desktop setup is in [`CONFIG-GUIDE.md`](docs/CONFIG-GUIDE.md); the res
 | Image | main | testing |
 |---:|---:|---:|
 | default | [![default, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml?query=branch%3Amain) | [![default, testing](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml/badge.svg?branch=testing)](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml?query=branch%3Atesting) |
-| dx and gx | [![dx and gx, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Amain) | [![dx and gx, testing](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=testing)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Atesting) |
-| NVIDIA | [![NVIDIA, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-nvidia.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-nvidia.yml?query=branch%3Amain) | manual run, main only |
-| NVIDIA dx, NVIDIA gx and dx-gx | [![extra variants, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-extra.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-extra.yml?query=branch%3Amain) | manual run, main only |
 
-The dx and gx badge shows the latest run of either image. The NVIDIA dx, NVIDIA gx and dx-gx badge shows "no status" until their first run. Each image moves its own `latest` tag after its own build has passed its checks, so the default, dx and gx images do not wait for each other.
 
 ## Requirements
 
@@ -36,6 +32,7 @@ Added by this image:
 - zsh: an alternative login shell (`ujust user-setup`)
 - Backup tools: snapper, btrfs-assistant, borgbackup, restic, rclone
 - Virtual disk tools: libguestfs and virt-v2v
+- Virtual machines: libvirt, QEMU/KVM and virt-manager (`ujust virthost-setup` sets the host up)
 - Cockpit: web-based system administration (the web service runs as a container; `sudo systemctl enable --now cockpit.service` starts it)
 - PCP: performance metrics history
 - Tailscale and `usbip`: VPN and USB over the network
@@ -52,9 +49,6 @@ Added by this image:
 **Compilers and build tools**
 - `gcc`, `g++`, `make` and the `binutils` linker: compile and link small programs
 
-**Windows compatibility**
-- Wine with Wine Mono: runs Windows software
-
 **Homebrew**
 - Installed on first boot: command-line tools from Homebrew
 
@@ -67,15 +61,6 @@ Added by this image:
 - Firewall zone with named services (Sunshine, Steam streaming, GSConnect, Tailscale)
 - Security-key (YubiKey) touch for sudo and polkit; 30-minute sudo timeout
 - Signed images: the build verifies the base image, and updates are signature-checked after the second switch (Install, step 3)
-
-## Variants
-
-| Image | Description | URL |
-|---|---|---|
-| default | The image described above | `ghcr.io/redcodeworks/octarine-os:latest` |
-| dx and gx | [![dx and gx, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Amain) | [![dx and gx, testing](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=testing)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Atesting) |
-| NVIDIA | Adds the proprietary NVIDIA driver (built on request; NVIDIA GPUs only, not used by the owner). With Secure Boot, enroll the key with `ujust enroll-secure-boot-key` | `ghcr.io/redcodeworks/octarine-os-nvidia:latest` |
-| dx-gx (alias fx) | Experimental: the developer tools of dx and the gaming packages of gx in one image (built on request, very large, not tested on hardware). `ujust switch-image fx` is the short name for `dx-gx`; it is the same image | `ghcr.io/redcodeworks/octarine-os-dx-gx:latest` |
 
 ## Install
 
@@ -100,8 +85,6 @@ Added by this image:
 
 5. Optionally run `ujust user-setup`, then the other recipes below.
 
-For a variant, run the steps above first, then switch with the same enforced command and the variant's URL from the table, or use `ujust switch-image`.
-
 Pin a dated build, try the unreleased one, or roll back:
 
 ```
@@ -120,27 +103,20 @@ In a terminal, some status lines (errors, warnings, successes, things you must d
 |---|---|
 | `ujust flatpak-preinstall` | Installs the Flatpak apps the image lists |
 | `ujust user-setup` | Checklist for a new user: groups, login shell (zsh is opt-in), Flatpak access, fonts, a fish terminal profile, GNOME search providers |
-| `ujust gaming-setup` | Checklist for gaming: Steam (Flatpak), ProtonUp-Qt, Lutris, gamescope, MangoHud, Proton-GE, extest, launchers and GameMode tuning; on the gx image Steam and the layers are already installed and those steps are skipped |
+| `ujust gaming-setup` | Checklist for gaming: Steam (Flatpak), ProtonUp-Qt, Lutris, gamescope, MangoHud, Proton-GE, extest, launchers and GameMode tuning |
 | `ujust niri-setup` | The niri session itself ships in the image; this writes the niri config, the portal file and the Noctalia polkit agent into your home directory |
 | `ujust toolbox [<name>]` | Lists, creates and manages distrobox containers |
-| `ujust switch-image [image] [channel]` | Switches to another published image (default, dx, gx, nvidia, nvidia-dx, nvidia-gx, dx-gx or its alias fx) or channel (latest, testing); `--list` shows what exists |
+| `ujust switch-image [channel]` | Switches to another channel (latest, testing); `--list` shows what is published |
 | `ujust toggle-updates [enable\|disable\|status]` | Checklist of the automatic updates: image, Flatpak, distrobox and Homebrew |
 | `ujust update` | Updates exactly the sources that `ujust toggle-updates` has switched on |
 | `ujust toggle-motd` | Turns the message of the day (a fastfetch summary, or a tip when fastfetch is not installed) on or off for every shell; `toggle-user-motd` is the same switch |
 | `ujust luks-tpm-unlock [enroll\|remove]` | Checklist of the LUKS devices: enrolls or removes TPM2 auto-unlock |
-| `ujust hardware-setup [--list]` | Checklist of vendor and hardware specific setup; every step is hidden when your machine lacks that hardware (AMD or NVIDIA GPU, ROCm in a container, Secure Boot, TPM unlock, security key, fan sensors, Wake-on-LAN, IOMMU for passthrough) |
+| `ujust hardware-setup [--list]` | Checklist of vendor and hardware specific setup; every step is hidden when your machine lacks that hardware (AMD GPU, ROCm in a container, Secure Boot, TPM unlock, security key, fan sensors, Wake-on-LAN, IOMMU for passthrough) |
 | `ujust scheduler [--boot NAME\|none] [--gamemode skip\|none\|NAME] [--restore] [--status]` | Choose a sched_ext CPU scheduler at boot and, separately, for the time GameMode is active; everything is off until you choose |
 | `ujust wake-on-lan [--status\|--off]` | Turn on Wake-on-LAN for the wired network card through NetworkManager (the BIOS or UEFI setting is yours) |
-| `ujust device-access [--remove]` | Optional: pick a vendor (Elgato, Flipper Zero, Focusrite, Logitech, Thrustmaster, VKB), tick your devices and give your user access to them through udev rules; `--remove` undoes it |
 | `ujust sensors-setup [--yes\|--no]` | Detects the fan and temperature chip of your board and loads its driver at boot, so the fan headers show up in `sensors` |
 | `ujust gnome-candy <recipe>` | Themes and icons from [candy-for-gnome](https://github.com/redcodeworks/candy-for-gnome), installed into your home directory |
-| `ujust virthost-setup` (DX only) | Turn the machine into a KVM/libvirt host: check the CPU, verify the libvirt daemons, optional IOMMU kernel arguments for device passthrough, libvirt group and default connection, VM image directory, virtio driver ISO, a LAN bridge |
-| `ujust datastore-install` (DX only) | Download the signed datastore bundle (PostgreSQL, Valkey, SeaweedFS, Kafka as rootless containers) and set up its user units |
-| `ujust datastore start\|stop\|status\|logs` (DX only) | Start and stop the datastore containers (Kafka on request), all stopped until you start them |
-| `ujust datastore-setup` (DX only) | Create the datastore secrets, pin or update image versions, and back up the volumes |
-| `ujust datastore-box-create` (DX only) | Create the newer datastore box: one distrobox with its own systemd that runs PostgreSQL 17, Valkey, SeaweedFS and Kafka, as an alternative to the container recipes above (do not run both at once) |
-| `ujust datastore-box VERB` (DX only) | Run a datastore box command: `setup`, `start\|stop\|restart`, `status`, `logs`, `psql`, `valkey-cli`, `secrets export`, `backup`, `restore` (`--help` lists them) |
-| `ujust dev` (DX only) | Developer setup checklist: libvirt, Homebrew tools, VS Code, JetBrains Toolbox, Rust, Java, Node, Python and, on an NVIDIA machine, the CUDA toolkit in a container |
+| `ujust virthost-setup` | Turn the machine into a KVM/libvirt host: check the CPU, verify the libvirt daemons, optional IOMMU kernel arguments for device passthrough, libvirt group and default connection, VM image directory, virtio driver ISO, a LAN bridge |
 
 ## Contributing
 
@@ -162,7 +138,6 @@ The image ships prebuilt [extest](https://github.com/Supreeeme/extest) libraries
 from the owner's fork) that `ujust gaming-setup` installs for Steam, and the [sched_ext schedulers](https://github.com/sched-ext/scx)
 (scx, GPL-2.0, by the sched-ext authors); the license texts and source records are in `/usr/share/licenses/octarine-binaries/`. They are built in the owner's separate octarine-bins repository; if they cannot be installed the build fails (nothing new is published, the previous image stays).
 
-The gx image installs [Steam](https://store.steampowered.com) (Valve; packaged by [negativo17](https://negativo17.org)), [gamescope](https://github.com/ValveSoftware/gamescope) (Valve), [MangoHud](https://github.com/flightlessmango/MangoHud), [GameMode](https://github.com/FeralInteractive/gamemode) (Feral Interactive) and [Sunshine](https://github.com/LizardByte/Sunshine) (LizardByte, GPL-3.0), each under its own license; Fedora packages them, except Steam (negativo17) and Sunshine (the LizardByte COPR).
 
 The Cockpit web service units are derived from [ucore](https://github.com/ublue-os/ucore) (Universal Blue, Apache-2.0).
 

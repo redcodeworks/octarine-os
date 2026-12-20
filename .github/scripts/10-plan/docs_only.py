@@ -4,7 +4,7 @@ docs/CONFIG-GUIDE.md), LICENSE, .gitignore, and the test suite (tests/**). Impor
 plan_build.py and inputs_hash.py (plan_promote.py through it).
 
 Nothing in the image build copies, mounts or runs the tests: the Containerfile takes
-build_files, system_files, packages, cosign.pub and the variants, and the workflows run
+build_files, system_files, packages and cosign.pub, and the workflows run
 the tests in their own job. A change to them therefore changes no input hash and a push
 that touches only them builds nothing. (.github/scripts and the workflows stay inputs.)
 """

@@ -113,8 +113,7 @@ build $target_image=image_name $tag=default_tag:
     if [[ -n "${BASE_IMAGE:-}" && -n "${FEDORA_VERSION:-}" ]]; then LABELS+=("--label" "org.opencontainers.image.base.name=${BASE_IMAGE}:${FEDORA_VERSION}"); fi
     if [[ -n "${BASE_DIGEST:-}" ]]; then LABELS+=("--label" "org.opencontainers.image.base.digest=${BASE_DIGEST}"); fi
     # The base's manifest-list digest: the scheduled run compares it with the current base to decide whether to skip the build
-    # the upstream base digest this image was built on and that it was verified against the pinned Universal Blue key (a new label; the
-    # dx labels org.opencontainers.image.base.digest and dx-inputs are not touched)
+    # the upstream base digest this image was built on and that it was verified against the pinned Universal Blue key (a new label)
     if [[ -n "${BASE_PIN:-}" ]]; then LABELS+=("--label" "org.octarineos.upstream-base=${BASE_PIN}" "--label" "org.octarineos.upstream-base-verified=cosign keys/ublue-os-main-cosign.pub"); fi
     if [[ -n "${BASE_INDEX_DIGEST:-}" ]]; then LABELS+=("--label" "io.github.redcodeworks.octarine-os.base-index-digest=${BASE_INDEX_DIGEST}"); fi
     if [[ -z "$(git status -s)" ]]; then
@@ -125,7 +124,7 @@ build $target_image=image_name $tag=default_tag:
         LABELS+=("--label" "org.opencontainers.image.version=$(uv run --frozen --no-dev python -I .github/scripts/10-plan/image_version.py)")
         # The full commit this image was built from (the scheduled skip check compares its content with main)
         LABELS+=("--label" "org.opencontainers.image.revision=$(git rev-parse HEAD)")
-        # The hash of the files that make the default image (not docs, not the dx-only files): a push whose hash is equal
+        # The hash of the files that make the default image (not docs, not the pipeline-only files): a push whose hash is equal
         # needs no new image, see .github/scripts/10-plan/inputs_hash.py
         LABELS+=("--label" "io.github.redcodeworks.octarine-os.vanilla-inputs=$(uv run --frozen --no-dev python -I .github/scripts/10-plan/inputs_hash.py vanilla)")
     fi
@@ -144,7 +143,7 @@ build $target_image=image_name $tag=default_tag:
     LABELS+=("--label" "org.opencontainers.image.source=https://github.com/{{ repo_organization }}/{{ repo_name }}")
     LABELS+=("--label" "org.opencontainers.image.licenses=Apache-2.0")
     LABELS+=("--label" "org.opencontainers.image.created=$(date -u +%Y\-%m\-%d\T%H\:%M\:%S\Z)")
-    LABELS+=("--label" "org.opencontainers.image.description={{ image_desc }}${IMAGE_VARIANT:+ (NVIDIA variant for NVIDIA GPUs, built weekly from the NVIDIA base)}")
+    LABELS+=("--label" "org.opencontainers.image.description={{ image_desc }}")
     LABELS+=("--label" "org.opencontainers.image.title=${target_image}")
     LABELS+=("--label" "org.opencontainers.image.vendor={{ repo_organization }}")
 
@@ -243,8 +242,8 @@ generate-build-tags $target_image=image_name $tag=default_tag $bare="true":
     if [[ "$tag" == "latest" ]]; then
         BUILD_TAGS+=("${DATE}")
     fi
-    # bare=false: the tag list of a main build or promotion, which publishes only the dated tags; the bare `latest` of both the
-    # default and the dx image is moved by the publish-latest workflow once the pair has been checked
+    # bare=false: the tag list of a main build or promotion, which publishes only the dated tags; the bare `latest` of the
+    # image is moved by the publish-latest workflow once it has been checked
     if [[ ! ( "$tag" == "latest" && "$bare" == "false" ) ]]; then
         BUILD_TAGS+=("${tag}")
     fi

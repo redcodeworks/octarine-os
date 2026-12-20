@@ -37,7 +37,7 @@ cat "${missing_file}"
 
 # Beyond the compilers and linker (packages/default/required-fedora.txt) there are no build tools here (cmake, ninja, meson, the development-tools
 # group): bigger builds happen in the fedora-toolbox distrobox, created by `ujust toolbox dev-toolbox` from
-# /usr/share/ublue-os/distrobox/dev-toolbox.ini (or on the dx image). Nothing in this build compiles from source.
+# /usr/share/ublue-os/distrobox/dev-toolbox.ini. Nothing in this build compiles from source.
 
 # Packages to exclude: the RPMs the base ships that this image replaces (Bluefin's EXCLUDED_PACKAGES, the same rpm -qa filter).
 #   firefox, firefox-langpacks  use the Flatpak
