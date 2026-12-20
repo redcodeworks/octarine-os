@@ -14,10 +14,8 @@ The wider desktop setup is in [`CONFIG-GUIDE.md`](docs/CONFIG-GUIDE.md); the res
 |---:|---:|---:|
 | default | [![default, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml?query=branch%3Amain) | [![default, testing](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml/badge.svg?branch=testing)](https://github.com/redcodeworks/octarine-os/actions/workflows/build.yml?query=branch%3Atesting) |
 | dx and gx | [![dx and gx, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Amain) | [![dx and gx, testing](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=testing)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Atesting) |
-| NVIDIA | [![NVIDIA, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-nvidia.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-nvidia.yml?query=branch%3Amain) | manual run, main only |
-| NVIDIA dx, NVIDIA gx and dx-gx | [![extra variants, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-extra.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-extra.yml?query=branch%3Amain) | manual run, main only |
 
-The dx and gx badge shows the latest run of either image. The NVIDIA dx, NVIDIA gx and dx-gx badge shows "no status" until their first run. Each image moves its own `latest` tag after its own build has passed its checks, so the default, dx and gx images do not wait for each other.
+The dx and gx badge shows the latest run of either image. Each image moves its own `latest` tag after its own build has passed its checks, so the default, dx and gx images do not wait for each other.
 
 ## Requirements
 
@@ -74,8 +72,6 @@ Added by this image:
 |---|---|---|
 | default | The image described above | `ghcr.io/redcodeworks/octarine-os:latest` |
 | dx and gx | [![dx and gx, main](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=main)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Amain) | [![dx and gx, testing](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml/badge.svg?branch=testing)](https://github.com/redcodeworks/octarine-os/actions/workflows/build-variant.yml?query=branch%3Atesting) |
-| NVIDIA | Adds the proprietary NVIDIA driver (built on request; NVIDIA GPUs only, not used by the owner). With Secure Boot, enroll the key with `ujust enroll-secure-boot-key` | `ghcr.io/redcodeworks/octarine-os-nvidia:latest` |
-| dx-gx (alias fx) | Experimental: the developer tools of dx and the gaming packages of gx in one image (built on request, very large, not tested on hardware). `ujust switch-image fx` is the short name for `dx-gx`; it is the same image | `ghcr.io/redcodeworks/octarine-os-dx-gx:latest` |
 
 ## Install
 
@@ -123,12 +119,12 @@ In a terminal, some status lines (errors, warnings, successes, things you must d
 | `ujust gaming-setup` | Checklist for gaming: Steam (Flatpak), ProtonUp-Qt, Lutris, gamescope, MangoHud, Proton-GE, extest, launchers and GameMode tuning; on the gx image Steam and the layers are already installed and those steps are skipped |
 | `ujust niri-setup` | The niri session itself ships in the image; this writes the niri config, the portal file and the Noctalia polkit agent into your home directory |
 | `ujust toolbox [<name>]` | Lists, creates and manages distrobox containers |
-| `ujust switch-image [image] [channel]` | Switches to another published image (default, dx, gx, nvidia, nvidia-dx, nvidia-gx, dx-gx or its alias fx) or channel (latest, testing); `--list` shows what exists |
+| `ujust switch-image [image] [channel]` | Switches to another published image (default, dx or gx) or channel (latest, testing); `--list` shows what exists |
 | `ujust toggle-updates [enable\|disable\|status]` | Checklist of the automatic updates: image, Flatpak, distrobox and Homebrew |
 | `ujust update` | Updates exactly the sources that `ujust toggle-updates` has switched on |
 | `ujust toggle-motd` | Turns the message of the day (a fastfetch summary, or a tip when fastfetch is not installed) on or off for every shell; `toggle-user-motd` is the same switch |
 | `ujust luks-tpm-unlock [enroll\|remove]` | Checklist of the LUKS devices: enrolls or removes TPM2 auto-unlock |
-| `ujust hardware-setup [--list]` | Checklist of vendor and hardware specific setup; every step is hidden when your machine lacks that hardware (AMD or NVIDIA GPU, ROCm in a container, Secure Boot, TPM unlock, security key, fan sensors, Wake-on-LAN, IOMMU for passthrough) |
+| `ujust hardware-setup [--list]` | Checklist of vendor and hardware specific setup; every step is hidden when your machine lacks that hardware (AMD GPU, ROCm in a container, Secure Boot, TPM unlock, security key, fan sensors, Wake-on-LAN, IOMMU for passthrough) |
 | `ujust scheduler [--boot NAME\|none] [--gamemode skip\|none\|NAME] [--restore] [--status]` | Choose a sched_ext CPU scheduler at boot and, separately, for the time GameMode is active; everything is off until you choose |
 | `ujust wake-on-lan [--status\|--off]` | Turn on Wake-on-LAN for the wired network card through NetworkManager (the BIOS or UEFI setting is yours) |
 | `ujust device-access [--remove]` | Optional: pick a vendor (Elgato, Flipper Zero, Focusrite, Logitech, Thrustmaster, VKB), tick your devices and give your user access to them through udev rules; `--remove` undoes it |

@@ -2436,7 +2436,7 @@ gnome-candy *args:
     fi
     exec just --justfile "$dir/justfile" --working-directory "$dir" "$@"
 
-# Switch between the octarineOS images (default, dx, gx, nvidia, nvidia-dx, nvidia-gx, dx-gx, alias fx) and channels (latest, testing)
+# Switch between the octarineOS images (default, dx, gx) and channels (latest, testing)
 [group('Setup')]
 [positional-arguments]
 switch-image *args:
@@ -2452,21 +2452,18 @@ switch-image *args:
     if ! declare -F kargs_notice >/dev/null; then kargs_notice() { :; }; kargs_pending_arg() { return 1; }; kargs_pending_change() { return 1; }; kargs_confirm_update() { return 0; }; fi
     mode=ask
     list=0
-    force=0
     image=""
     channel=""
     for a in "$@"; do
         case "$a" in
-            help | --help | -h) printf '%s\n' 'Switch this machine to another octarineOS image or channel. `ujust switch-image [IMAGE] [CHANNEL] [--yes|--no|--force|--list]`. The nvidia images ask first on a machine without an NVIDIA GPU (--yes alone does not bypass it; --force does). Images: default, dx (developer tools), gx (gamer image), nvidia (proprietary NVIDIA driver), nvidia-dx, nvidia-gx (the gamer image on the NVIDIA driver), dx-gx (experimental: developer and gamer layers together, large; `fx` is an alias for it; latest channel only). Channels: latest (the default), testing (unreleased builds; not every image has one). Without arguments it shows the current image and asks. With only an image it keeps the current channel (latest when pinned). It checks that the target is published, then runs `sudo bootc switch --enforce-container-sigpolicy`; reboot to use it, `sudo bootc rollback` to undo. --list shows what is published, --yes skips the question, --no only prints the plan. A pending kernel-argument change (applied with rpm-ostree kargs, not yet rebooted) would be replaced by the switch: it prints a WARNING and asks (default no; --yes goes on with the warning printed). Reboot first.'; exit 0 ;;
+            help | --help | -h) printf '%s\n' 'Switch this machine to another octarineOS image or channel. `ujust switch-image [IMAGE] [CHANNEL] [--yes|--no|--list]`. Images: default, dx (developer tools), gx (gamer image). Channels: latest (the default), testing (unreleased builds; not every image has one). Without arguments it shows the current image and asks. With only an image it keeps the current channel (latest when pinned). It checks that the target is published, then runs `sudo bootc switch --enforce-container-sigpolicy`; reboot to use it, `sudo bootc rollback` to undo. --list shows what is published, --yes skips the question, --no only prints the plan. A pending kernel-argument change (applied with rpm-ostree kargs, not yet rebooted) would be replaced by the switch: it prints a WARNING and asks (default no; --yes goes on with the warning printed). Reboot first.'; exit 0 ;;
             --yes) mode=yes ;;
             --no) mode=no ;;
             --list) list=1 ;;
-            --force) force=1 ;;
-            fx) image=dx-gx ;;
-            default | dx | gx | nvidia | nvidia-dx | nvidia-gx | dx-gx) image=$a ;;
+            default | dx | gx) image=$a ;;
             latest | testing) channel=$a ;;
-            -*) echo "Unknown option: $a (use --yes, --no, --force or --list)" >&2; exit 2 ;;
-            *) echo "Unknown image or channel: $a (images: default, dx, gx, nvidia, nvidia-dx, nvidia-gx, dx-gx or its alias fx; channels: latest, testing)" >&2; exit 2 ;;
+            -*) echo "Unknown option: $a (use --yes, --no or --list)" >&2; exit 2 ;;
+            *) echo "Unknown image or channel: $a (images: default, dx, gx; channels: latest, testing)" >&2; exit 2 ;;
         esac
     done
     name_of() {
@@ -2474,10 +2471,6 @@ switch-image *args:
             default) echo octarine-os ;;
             dx) echo octarine-os-dx ;;
             gx) echo octarine-os-gx ;;
-            nvidia) echo octarine-os-nvidia ;;
-            nvidia-dx) echo octarine-os-nvidia-dx ;;
-            nvidia-gx) echo octarine-os-nvidia-gx ;;
-            dx-gx) echo octarine-os-dx-gx ;;
         esac
     }
     # The running image, from the booted deployment: transport prefix and digest stripped
@@ -2494,7 +2487,7 @@ switch-image *args:
         cur_name=${name_tag%%:*}
         cur_tag=latest
         case "$name_tag" in *:*) cur_tag=${name_tag#*:} ;; esac
-        for k in default dx gx nvidia nvidia-dx nvidia-gx dx-gx; do
+        for k in default dx gx; do
             if [ "$cur_name" = "$(name_of "$k")" ]; then cur_image=$k; registry=${cur%/*}; fi
         done
         case "$cur_tag" in latest | testing) cur_channel=$cur_tag ;; esac
@@ -2518,14 +2511,14 @@ switch-image *args:
     if [ "$list" = 1 ]; then
         tmp=$(mktemp -d)
         trap 'rm -rf -- "$tmp"' EXIT
-        for k in default dx gx nvidia nvidia-dx nvidia-gx dx-gx; do
+        for k in default dx gx; do
             for c in latest testing; do
                 (probe "$k" "$c"; echo $? >"$tmp/$k.$c") &
             done
         done
         wait
         printf '%-12s %-18s %-18s\n' IMAGE latest testing
-        for k in default dx gx nvidia nvidia-dx nvidia-gx dx-gx; do
+        for k in default dx gx; do
             row=$(printf '%-12s' "$k")
             for c in latest testing; do
                 case "$(cat "$tmp/$k.$c" 2>/dev/null)" in 0) s=published ;; 1) s="not published" ;; *) s=unknown ;; esac
@@ -2541,14 +2534,10 @@ switch-image *args:
             menu_one "Which image?" \
                 "default^default: the base image" \
                 "dx^dx: developer tools, compilers and virtualization" \
-                "gx^gx: gamer image" \
-                "nvidia^nvidia: proprietary NVIDIA driver" \
-                "nvidia-dx^nvidia-dx: NVIDIA driver and developer tools" \
-                "nvidia-gx^nvidia-gx: NVIDIA driver and gamer image" \
-                "dx-gx^dx-gx (alias fx): experimental, developer and gamer tools together, very large" || { echo "No image chosen; nothing changed."; exit 0; }
+                "gx^gx: gamer image" || { echo "No image chosen; nothing changed."; exit 0; }
             image=$MENU_ONE
         else
-            echo "Name an image: default, dx, gx, nvidia, nvidia-dx, nvidia-gx or dx-gx (alias fx) (ujust switch-image --help)" >&2
+            echo "Name an image: default, dx or gx (ujust switch-image --help)" >&2
             exit 2
         fi
     fi
@@ -2580,38 +2569,12 @@ switch-image *args:
         exit 0
     fi
     if [ -n "$staged" ]; then echo "Note: $staged is staged and waiting for a reboot; this switch replaces it."; fi
-    # nvidia images on a machine without an NVIDIA GPU: say so and ask (--yes alone does not bypass it, --force does)
-    case "$image" in
-        nvidia | nvidia-dx | nvidia-gx)
-            has_nvidia=0
-            for v in "${OCTARINE_SYSFS_DRM:-/sys/class/drm}"/card*/device/vendor; do
-                [ -r "$v" ] && [ "$(cat "$v" 2>/dev/null)" = 0x10de ] && has_nvidia=1
-            done
-            if [ "$has_nvidia" = 0 ] && [ "$force" = 0 ]; then
-                echo "This machine has no NVIDIA GPU, so the $image image gives you a driver you cannot use (and it needs Secure Boot key enrollment)."
-                if [ "$mode" = no ]; then
-                    echo "(A real run would ask for confirmation, or need --force.)"
-                elif [ "$mode" = yes ]; then
-                    echo "Not switching: --yes does not bypass this. Add --force to switch anyway." >&2
-                    exit 1
-                else
-                    menu_confirm "Switch to $image anyway?" n || { echo "Left as it is."; exit 0; }
-                fi
-            fi
-            ;;
-    esac
     echo "Target:  $ref"
     probe "$image" "$channel"
     case $? in
         0) ;;
         1) echo "$ref is not published (yet). Run 'ujust switch-image --list' to see what is." >&2; exit 1 ;;
         *) echo "Could not reach the registry to check $ref. Check the network and try again." >&2; exit 1 ;;
-    esac
-    case "$image" in
-        nvidia | nvidia-dx | nvidia-gx) echo "With Secure Boot, run 'ujust enroll-secure-boot-key' first if you have not enrolled the key." ;;
-    esac
-    case "$image" in
-        nvidia-dx | nvidia-gx | dx-gx) echo "If bootc refuses with a signature-policy error, update to the newest image of your current line, reboot, and run this again (this image's signature rule only exists on images built after it was added)." ;;
     esac
     case "$channel" in
         testing) echo "The $channel channel is not tested for daily use." ;;
@@ -2935,7 +2898,7 @@ hardware-setup *args:
     if ! declare -F kargs_notice >/dev/null; then kargs_notice() { :; }; kargs_pending_arg() { return 1; }; kargs_pending_change() { return 1; }; kargs_confirm_update() { return 0; }; fi
     ujust_cmd=${OCTARINE_UJUST:-ujust}
     drm=${OCTARINE_SYSFS_DRM:-/sys/class/drm}
-    valid_steps=" sensors amd-gpu amd-kargs amd-cpu-gaming rocm rocm-export nvidia cuda cuda-export secure-boot tpm-luks fido-key iommu wake-on-lan "
+    valid_steps=" sensors amd-gpu amd-kargs amd-cpu-gaming rocm rocm-export secure-boot tpm-luks fido-key iommu wake-on-lan "
     mode=ask
     list=0
     only_list=""
@@ -2945,7 +2908,7 @@ hardware-setup *args:
     while [ "$i" -lt "${#args[@]}" ]; do
         a=${args[$i]}
         case "$a" in
-            help | --help | -h) printf '%s\n' 'Vendor and hardware specific setup, one checklist. `ujust hardware-setup [--yes|--no|--list] [--only STEP[,STEP...]]`. Every step detects its hardware and is hidden when the machine does not have it. The menu starts with nothing ticked (a finished step is only marked done): you tick what you want to run. Steps: sensors (fan and temperature chip driver; runs ujust sensors-setup), amd-gpu (the LACT Flatpak and its daemon lactd for AMD GPUs), amd-kargs (optional: the kernel argument amdgpu.ppfeaturemask that unlocks overclocking in LACT; not shipped by default; needs sudo and a reboot, and the reboot must come BEFORE the next image update, which would otherwise replace the pending change; --list shows such a step as pending reboot), amd-cpu-gaming (GameMode tuning for amd-pstate; runs ujust gaming-setup gamemode), rocm (AMD GPU compute tools in a rootless distrobox; runs ujust toolbox rocm) and rocm-export, nvidia (switch to the NVIDIA image; runs ujust switch-image; it keeps the layer you run, dx or gx, but on an fx (dx-gx) machine it moves to nvidia-dx and drops the gx layer, because nvidia-dx-gx does not exist), cuda (CUDA toolbox; runs ujust dev --only cuda, dx image) and cuda-export, secure-boot (enroll the image key; runs ujust enroll-secure-boot-key), tpm-luks (TPM2 auto-unlock; runs ujust luks-tpm-unlock), fido-key (register a security key for sudo and polkit through pam_u2f; needs a touch), iommu (kernel arguments iommu=pt, plus intel_iommu=on on Intel, for device passthrough; optional; runs ujust virthost-setup --only iommu, dx image; sudo, reboot), wake-on-lan (Wake-on-LAN for the wired NIC; runs ujust wake-on-lan). The standalone recipes stay as they are; this menu only calls them. --list shows every step as available, done or not applicable with the reason. --only names steps (a step that does not apply prints "not applicable" and exits 0). --yes runs every available step that is on its recommended list (never the optional ones, and never one that is already done), --no only prints the plan. Steps that use sudo or a hardware touch say so and are never retried. ROCm and CUDA boxes export nothing by default: --export also runs the export steps (rocm-export: hipcc, rocminfo, rocm-smi; cuda-export: nvcc) with distrobox-export into ~/.local/bin, resolving each real path inside the box and never overwriting a file that is not an export of that box; --unexport removes only those wrappers. Undo of an export: ujust hardware-setup --only rocm-export --unexport (or distrobox-export --bin PATH --export-path ~/.local/bin --unexport), and distrobox rm --force rocm or cuda for the box itself. Wrappers start the container on first use and cover only what is exported; entering the box (distrobox enter rocm -- rocminfo, distrobox enter cuda -- nvcc ...) always works without them. The rocm step installs the ROCm tools from Fedora in a rootless distrobox (nothing on the host); whether that build supports your GPU, for example RDNA4 gfx1201, is not verified.'; exit 0 ;;
+            help | --help | -h) printf '%s\n' 'Vendor and hardware specific setup, one checklist. `ujust hardware-setup [--yes|--no|--list] [--only STEP[,STEP...]]`. Every step detects its hardware and is hidden when the machine does not have it. The menu starts with nothing ticked (a finished step is only marked done): you tick what you want to run. Steps: sensors (fan and temperature chip driver; runs ujust sensors-setup), amd-gpu (the LACT Flatpak and its daemon lactd for AMD GPUs), amd-kargs (optional: the kernel argument amdgpu.ppfeaturemask that unlocks overclocking in LACT; not shipped by default; needs sudo and a reboot, and the reboot must come BEFORE the next image update, which would otherwise replace the pending change; --list shows such a step as pending reboot), amd-cpu-gaming (GameMode tuning for amd-pstate; runs ujust gaming-setup gamemode), rocm (AMD GPU compute tools in a rootless distrobox; runs ujust toolbox rocm) and rocm-export, secure-boot (enroll the image key; runs ujust enroll-secure-boot-key), tpm-luks (TPM2 auto-unlock; runs ujust luks-tpm-unlock), fido-key (register a security key for sudo and polkit through pam_u2f; needs a touch), iommu (kernel arguments iommu=pt, plus intel_iommu=on on Intel, for device passthrough; optional; runs ujust virthost-setup --only iommu, dx image; sudo, reboot), wake-on-lan (Wake-on-LAN for the wired NIC; runs ujust wake-on-lan). The standalone recipes stay as they are; this menu only calls them. --list shows every step as available, done or not applicable with the reason. --only names steps (a step that does not apply prints "not applicable" and exits 0). --yes runs every available step that is on its recommended list (never the optional ones, and never one that is already done), --no only prints the plan. Steps that use sudo or a hardware touch say so and are never retried. The ROCm box exports nothing by default: --export also runs the export step (rocm-export: hipcc, rocminfo, rocm-smi) with distrobox-export into ~/.local/bin, resolving each real path inside the box and never overwriting a file that is not an export of that box; --unexport removes only those wrappers. Undo of an export: ujust hardware-setup --only rocm-export --unexport (or distrobox-export --bin PATH --export-path ~/.local/bin --unexport), and distrobox rm --force rocm for the box itself. Wrappers start the container on first use and cover only what is exported; entering the box (distrobox enter rocm -- rocminfo ...) always works without them. The rocm step installs the ROCm tools from Fedora in a rootless distrobox (nothing on the host); whether that build supports your GPU, for example RDNA4 gfx1201, is not verified.'; exit 0 ;;
             --yes) mode=yes ;;
             --no) mode=no ;;
             --list) list=1 ;;
@@ -2978,17 +2941,14 @@ hardware-setup *args:
     }
     box_exists() { distrobox list 2>/dev/null | awk -F'|' -v b="$1" 'NR > 1 { x = $2; gsub(/ /, "", x); if (x == b) f = 1 } END { exit !f }'; }
     amdgpu_mod=${HW_AMDGPU_MODULE:-/sys/module/amdgpu}
-    nvidia_mod=${HW_NVIDIA_MODULE:-/sys/module/nvidia}
     pstate=${GAMING_SETUP_PSTATE_STATUS:-/sys/devices/system/cpu/amd_pstate/status}
     tpm_dev=${OCTARINE_TPM_DEVICE:-/dev/tpmrm0}
     efi_dir=${HW_EFI:-/sys/firmware/efi}
     sb_key=${HW_SB_KEY:-/etc/pki/akmods/certs/akmods-ublue.der}
-    dev_just=${HW_DEV_JUST:-/usr/share/ublue-os/just/70-octarine-dev.just}
     kvm_dev=${HW_KVM:-/dev/kvm}
     kfd_dev=${HW_KFD:-/dev/kfd}
     export_dir=${HW_EXPORT_DIR:-$HOME/.local/bin}
     rocm_bins=(hipcc rocminfo rocm-smi)
-    cuda_bins=(nvcc)
     modload_dir=${OCTARINE_MODULES_LOAD_DIR:-/etc/modules-load.d}
     u2f_file=${HW_U2F_KEYS:-${XDG_CONFIG_HOME:-$HOME/.config}/Yubico/u2f_keys}
     lact_app=io.github.ilya_zlobintsev.LACT
@@ -2996,7 +2956,7 @@ hardware-setup *args:
     cmdline_file=${HW_CMDLINE:-/proc/cmdline}
     gm_ini="${XDG_CONFIG_HOME:-$HOME/.config}/gamemode.ini"
 
-    step_ids=(sensors amd-gpu amd-kargs amd-cpu-gaming rocm rocm-export nvidia cuda cuda-export secure-boot tpm-luks fido-key iommu wake-on-lan)
+    step_ids=(sensors amd-gpu amd-kargs amd-cpu-gaming rocm rocm-export secure-boot tpm-luks fido-key iommu wake-on-lan)
     declare -A text=(
         [sensors]="Fan and temperature chip driver (sensors-detect; sudo)"
         [amd-gpu]="AMD GPU: LACT Flatpak and its daemon lactd"
@@ -3004,9 +2964,6 @@ hardware-setup *args:
         [amd-cpu-gaming]="AMD CPU: GameMode tuning for amd-pstate"
         [rocm]="AMD GPU: ROCm compute tools in a rootless distrobox"
         [rocm-export]="ROCm: export hipcc, rocminfo and rocm-smi to ~/.local/bin (optional)"
-        [nvidia]="NVIDIA: switch to the NVIDIA image"
-        [cuda]="NVIDIA: CUDA toolkit in a rootless distrobox"
-        [cuda-export]="CUDA: export nvcc to ~/.local/bin (optional)"
         [secure-boot]="Secure Boot: enroll the image key"
         [tpm-luks]="TPM2 auto-unlock for LUKS volumes (sudo)"
         [fido-key]="Security key: register it for sudo and polkit (touch)"
@@ -3057,11 +3014,6 @@ hardware-setup *args:
                 elif [ ! -e "$kfd_dev" ]; then echo "no /dev/kfd (the amdgpu compute interface)"
                 elif ! command -v distrobox >/dev/null 2>&1; then echo "distrobox is not installed"
                 elif [ "$1" = rocm-export ] && ! box_exists rocm; then echo "the rocm box does not exist yet"; fi ;;
-            nvidia) has_vendor 0x10de || echo "no NVIDIA GPU" ;;
-            cuda)
-                if [ ! -d "$nvidia_mod" ]; then echo "the NVIDIA driver is not loaded"
-                elif [ ! -f "$dev_just" ]; then echo "needs the dx image (ujust dev)"; fi ;;
-            cuda-export) box_exists cuda || echo "the cuda box does not exist yet" ;;
             secure-boot)
                 if [ ! -d "$efi_dir" ]; then echo "not booted with UEFI"
                 elif ! command -v mokutil >/dev/null 2>&1; then echo "mokutil is not installed"
@@ -3112,9 +3064,6 @@ hardware-setup *args:
                 if [ "$list" = 1 ] || [ "$mode" = no ]; then rocm_unchecked=1; return 1; fi
                 distrobox enter rocm -- bash -lc 'command -v rocminfo' </dev/null >/dev/null 2>&1 ;;
             rocm-export) exports_done rocm "${rocm_bins[@]}" ;;
-            cuda-export) exports_done cuda "${cuda_bins[@]}" ;;
-            nvidia) [ -d "$nvidia_mod" ] ;;
-            cuda) box_exists cuda ;;
             secure-boot) mokutil --test-key "$sb_key" 2>&1 | grep -qi 'already enrolled' ;;
             tpm-luks) return 1 ;;
             fido-key) [ -s "$u2f_file" ] ;;
@@ -3124,11 +3073,10 @@ hardware-setup *args:
     }
     default_of() { # 1 when plain --yes runs it (never a menu or prompt default: those start empty)
         case "$1" in
-            sensors | amd-gpu | amd-cpu-gaming | nvidia | tpm-luks | fido-key) echo 1 ;;
+            sensors | amd-gpu | amd-cpu-gaming | tpm-luks | fido-key) echo 1 ;;
             iommu | wake-on-lan) echo 0 ;;
-            rocm | rocm-export | cuda-export) echo 0 ;;
-            secure-boot)
-                case "$image_id" in *nvidia*) echo 1 ;; *) echo 0 ;; esac ;;
+            rocm | rocm-export) echo 0 ;;
+            secure-boot) echo 0 ;;
             *) echo 0 ;;
         esac
     }
@@ -3140,9 +3088,6 @@ hardware-setup *args:
             amd-cpu-gaming) echo "ujust gaming-setup reset" ;;
             rocm) echo "distrobox rm --force rocm (or ujust toolbox rocm --remove)" ;;
             rocm-export) echo "ujust hardware-setup --only rocm-export --unexport (or distrobox-export --bin <path> --export-path ~/.local/bin --unexport in the box, for each of ${rocm_bins[*]})" ;;
-            cuda-export) echo "ujust hardware-setup --only cuda-export --unexport (or distrobox-export --bin <path> --export-path ~/.local/bin --unexport in the box, for ${cuda_bins[*]})" ;;
-            nvidia) echo "sudo bootc rollback (or ujust switch-image default)" ;;
-            cuda) echo "distrobox rm --force cuda" ;;
             secure-boot) echo "sudo mokutil --delete $sb_key" ;;
             tpm-luks) echo "ujust luks-tpm-unlock remove" ;;
             fido-key) echo "rm $u2f_file" ;;
@@ -3191,12 +3136,6 @@ hardware-setup *args:
                 echo "Entering the box always works without exported commands; export them with: ujust hardware-setup --only rocm-export"
                 ;;
             rocm-export) run_export rocm "${rocm_bins[@]}" ;;
-            cuda-export) run_export cuda "${cuda_bins[@]}" ;;
-            nvidia)
-                case "$image_id" in *-dx | *-dx-gx) arg=nvidia-dx ;; *-gx) arg=nvidia-gx ;; *) arg=nvidia ;; esac
-                "$ujust_cmd" switch-image "$arg" "${yes[@]}"
-                ;;
-            cuda) "$ujust_cmd" dev --only cuda "${yes[@]}" ;;
             secure-boot) "$ujust_cmd" enroll-secure-boot-key ;;
             tpm-luks)
                 # named step: re-enroll every volume (a probe only sets the default); --yes alone: only volumes without a TPM2 key; else the menu
@@ -3306,15 +3245,13 @@ hardware-setup *args:
         done
     fi
 
-    # --export adds the export step after rocm and cuda; --unexport turns them into their unexport steps
+    # --export adds the export step after rocm; --unexport turns it into its unexport step
     if [ -n "$export_flag" ]; then
         expanded=()
         for s in "${chosen[@]}"; do
             case "$s:$export_flag" in
                 rocm:export) expanded+=(rocm rocm-export) ;;
-                cuda:export) expanded+=(cuda cuda-export) ;;
                 rocm:unexport) expanded+=(rocm-export) ;;
-                cuda:unexport) expanded+=(cuda-export) ;;
                 *) expanded+=("$s") ;;
             esac
         done

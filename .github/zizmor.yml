@@ -10,8 +10,6 @@ rules:
       - action.yml
       - build-variant.yml
       - dx-image.yml
-      - build-extra.yml
-      - build-nvidia.yml
       - build.yml
       - bump-pins.yml
       - prune-daily.yml
@@ -27,8 +25,3 @@ rules:
   github-env:
     ignore:
       - action.yml
-  # build-extra.yml starts its fan-out job on `workflow_run` of "Build NVIDIA variant", restricted to branches [main], i.e. after a build of this
-  # repository's own main finished; nothing from a fork or a pull request reaches it: the job only dispatches this same workflow on main with the (regex-checked) commit sha.
-  dangerous-triggers:
-    ignore:
-      - build-extra.yml

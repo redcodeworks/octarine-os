@@ -228,46 +228,6 @@ def test_chunkah_ref_fails_on_a_missing_file(tmp_path, fakes):
     assert script("chunkah_ref.py", str(tmp_path / "missing.env")).returncode == 1
 
 
-# ---- nvidia_akmods_ref
-AKMODS = "ghcr.io/ublue-os/akmods-nvidia-lts"
-
-
-@pytest.mark.parametrize(
-    "kernel, tag",
-    [
-        ("7.2.15-300.fc45.x86_64", "main-45-7.2.15-300.fc45.x86_64"),
-        ("7.2.15-300.fc45.x86_64", "main-45-7.2.15-300.fc45"),
-    ],
-)
-def test_the_akmods_image_of_exactly_this_kernel_is_picked_in_either_tag_form(
-    reg, kernel, tag
-):
-    """The akmods image of exactly this kernel is picked in either tag form."""
-    d = reg.put(AKMODS, tag, f"akmods {tag}")
-    p = script("nvidia_akmods_ref.py", kernel, "45")
-    assert p.returncode == 0 and p.stdout.splitlines() == [
-        f"tag={tag}",
-        f"digest={d}",
-        f"ref={AKMODS}@{d}",
-    ]
-
-
-def test_no_kernel_specific_tag_never_falls_back_to_the_moving_tag(reg):
-    """No kernel specific tag never falls back to the moving tag."""
-    reg.put(AKMODS, "main-45", "moving")
-    assert (
-        script("nvidia_akmods_ref.py", "7.2.15-300.fc45.x86_64", "45").returncode == 1
-    )
-
-
-@pytest.mark.parametrize(
-    "kernel, fedora", [("7.2.15", "45"), ("7.2.15-300.fc44.x86_64", "45")]
-)
-def test_a_malformed_kernel_or_one_of_another_fedora_is_refused(reg, kernel, fedora):
-    """A malformed kernel or one of another fedora is refused."""
-    assert script("nvidia_akmods_ref.py", kernel, fedora).returncode == 1
-
-
 # ---- ci_issue (fake GitHub API)
 ENV = {
     "SHA": "0123456789abcdef0123456789abcdef01234567",
