@@ -8,6 +8,7 @@ rules:
   self-repository:
     ignore:
       - action.yml
+      - bins.yml
       - build.yml
       - bump-pins.yml
       - prune-daily.yml

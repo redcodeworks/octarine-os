@@ -51,6 +51,9 @@ def repo(tmp_path):
             "docs/n.md": "a",
             "tests/t.sh": "a",
             ".github/workflows/test.yml": "a",
+            "bins/scx/upstream.env": "a",
+            ".github/workflows/bins.yml": "a",
+            ".github/scripts/80-bins/bins_layout.py": "a",
         },
     )
     return r
@@ -63,6 +66,12 @@ def repo(tmp_path):
         ({"docs/n.md": "b"}, ()),
         ({"tests/t.sh": "b"}, ()),  # tests are no input of any image
         ({".github/workflows/test.yml": "b"}, ()),  # pipeline-only
+        (
+            {"bins/scx/upstream.env": "b"},
+            (),
+        ),  # the binaries are built by their own workflow
+        ({".github/workflows/bins.yml": "b"}, ()),
+        ({".github/scripts/80-bins/bins_layout.py": "b"}, ()),
         ({"system_files/x": "b"}, (0,)),  # the default image
     ],
 )

@@ -106,6 +106,29 @@ nothing is enabled (preset says disable). A layout change and the pin bump ship 
 `schedulers.sh`. `ujust scheduler` picks a scheduler at boot and for GameMode time; helper scripts are in `/usr/libexec/octarine-os/`
 (`scx-*`, `gamemode-start/end`). Details and the trust notes for the polkit rule: archive "Prebuilt binaries", "sched_ext schedulers".
 
+### Prebuilt binaries: build here (in progress, 2026-12-20)
+
+`bins/` is the source of the same three binaries, moved from the octarine-bins repository (Kevin, 2026-12-20; that repository and its
+published images stay untouched). Until the pin switch lands the image still pins the OLD octarine-bins digest and ignores `bins/`.
+- **Layout:** `bins/Containerfile` (one multi-stage build: a stage per component, `assemble`, `FROM scratch`), `components.tsv`, `builder.env`
+  (the Fedora builder, pinned by manifest-list digest; a new digest rebuilds everything), `<component>/{upstream.env,build.sh}` (scx also
+  `schedulers.tsv`, Ghostty also `zig.env`, `fetch-zig.sh`), `lib/` (parser, `fetch-source.sh`, `stage.sh`, `assemble.sh`). `just bins-build` /
+  `just bins-layout` build and check it (`.github/scripts/80-bins/bins_layout.py`, tested in `tests/py/test_bins_layout.py`).
+- **Layout contract** (what `install-binaries.sh` reads): `/COMPONENTS`, `/SOURCE`, `/BUILDINFO`, `/LICENSES/`, and per component `scx/bin/*` +
+  `schedulers.tsv`, `extest/lib/` + `lib64/libextest.so`, `ghostty/root/usr/...` + `FILES`, each with `SOURCE`, `BUILDINFO`, `LICENSES/`. A layout
+  change goes reader first.
+- **Workflow** (`bins.yml`, not a required check): a push to `testing` that touches `bins/**`, the workflow or `80-bins/**` (paths filter), or a
+  dispatch (always builds; no `pull_request` trigger). `plan` skips the build when `testing` already is the signed build of the same inputs
+  (tag `inputs-<hash>`, `bins_inputs.py`; the Justfile is no input), `build` (about 18 min cold, no layer cache) pushes
+  `ghcr.io/redcodeworks/octarine-os-bins:<date>-<sha>`, `sign` signs it with the repository key (environment `signing`) and then moves `testing`.
+  No `latest`: the pin is bumped from the signed `testing` digest. `bins/**`, `bins.yml` and `80-bins/**` are pipeline-only in
+  `inputs_hash.py`, so a bins-only push never rebuilds the OS image. The package starts private: make it public by hand.
+- **Pins:** scx and Ghostty by tag AND commit (the build fails unless the tag resolves to that commit), extest from Kevin's fork by commit,
+  Zig by URL and sha256 (+ minisign), the builder by digest. All bumps are by hand (no weekly check here); Zig moves only with a Ghostty pin.
+- **Determinism:** no version, revision or date goes into the image and `--timestamp 0` is passed, so the same pins give the same digest.
+- **Failure modes:** a component that does not build fails the whole build and nothing is pushed; pin it back in a pull request.
+- **Licenses:** scx GPL-2.0, extest MIT, Ghostty MIT; each component ships its license texts, `SOURCE` (exact pinned source) and `BUILDINFO`.
+
 ## Homebrew and pin bumps
 
 - Homebrew comes as files from `ghcr.io/ublue-os/brew` (pinned `BREW_TAG/BREW_DIGEST`, `just brew-bump [tag]` verifies with
