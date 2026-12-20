@@ -312,3 +312,5 @@ and `main` are applied by the hub (checks listed under "Branching and CI").
   256 crackled when the CPU was briefly busy). `etc/ssh/sshd_config.d/45-hardening.conf` now also allows key pairs only (`PasswordAuthentication no`,
   `KbdInteractiveAuthentication no`, `PubkeyAuthentication yes`, `AuthenticationMethods publickey`); sshd stays off. Test: `tests/image/boot-hardware.sh`
   (TOML parse, bracket balance, `sshd -t` and `sshd -T` against a throwaway host key).
+- Desktop defaults (same date): `90-octarine-os` sets `idle-delay=uint32 2700`, `lock-delay=uint32 0` and `lock-enabled=true` (blank and lock after 45
+  minutes); the motd script exits silently for root. Test: `tests/image/desktop-defaults.sh` (`dconf compile` into a temp file, the motd with a stub `id`).
