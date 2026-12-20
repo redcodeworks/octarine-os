@@ -126,7 +126,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   reuse (`plan_vanilla_reuse.py`) reuses an older image only when its two labels equal this run's digests (an image from before the labels is
   never reused: one build records them). `plan_promote.py` does not compare them: promoting retags the tested image as it is. The plan job
   resolves the images on every run that may build (also promotions); a failure there fails the plan.
-- `bump-pins.yml` (Monday 07:41 UTC, schedule runs from `main`): one job and one independent pull request per pin cut from `testing`; the only
+- `bump-pins.yml` (MANUAL since 2026-12-20, Kevin: no schedule; run `just bump-pins` or `just bump-pins true` for a dry run, which dispatches it on `testing`): one job and one independent pull request per pin cut from `testing`; the only
   pin left is chunkah (the brew and bins kinds and the `just brew-bump`/`just bins-bump` recipes were removed 2026-12-20). Actions are bumped by
   Dependabot (weekly, into `testing`, 7-day cooldown). Tool versions (cosign, just, gitleaks, zizmor), the runner label and keys change by hand.
   Details: archive "Pin bumps".
@@ -148,8 +148,8 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   the main ruleset used to require `Build dx and push image` and `Build gx and push image`; those checks no longer exist, so the ruleset must
   not name them or no promotion can merge (the hub applies rulesets). Agents may merge their own feature pull request into `testing` only when
   they are the merge owner the hub named; merging into `main` is the owner's.
-- **No builds on dev branches.** `build.yml` has no `pull_request` trigger; a feature branch gets only `test.yml` (jobs `test`, `plan-tests`,
-  `suite (<group>)`, `secrets`, `zizmor`). The image is built when the change lands on `testing` (push) and on `main` (promotion), on the
+- **No builds on dev branches.** `build.yml` has no `pull_request` trigger; a feature branch gets only `test.yml` (jobs `test`,
+  `suite (<group>)` (a static matrix of `image` and `recipes`; `sanity.py` fails when a `tests/<dir>` with shell suites is not in it), `secrets`, `zizmor`). The image is built when the change lands on `testing` (push) and on `main` (promotion), on the
   daily schedule (11:17 UTC, off the hour) and by manual dispatch. A dispatch from any other branch builds as validation only (nothing
   pushed or signed). A red build is fixed forward with a new branch.
 - **`build.yml` jobs.** `plan` (decides build, promote or nothing; docs-only pushes build nothing; a scheduled run skips while the base, brew and bins digests,

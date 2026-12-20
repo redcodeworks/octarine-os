@@ -70,6 +70,33 @@ def bad_workflow(f):
     return []
 
 
+def bad_test_groups():
+    """Check that every directory under tests/ that holds shell suites is a group of the
+    `suite` matrix in test.yml (a directory missing there would never run), and that no
+    *.sh sits directly under tests/.
+
+    Returns a list of messages (empty when the matrix and the directories agree).
+    """
+    workflow = Path(".github/workflows/test.yml")
+    matrix = yaml.safe_load(workflow.read_text())["jobs"]["suite"]["strategy"]["matrix"]
+    groups = set(matrix["group"])
+    on_disk = {p.parent.name for p in Path("tests").glob("*/*.sh")}
+    stray = [p.name for p in Path("tests").glob("*.sh")]
+    missing = (
+        f"tests/{g} holds shell suites but is not in the suite matrix of {workflow}"
+        for g in sorted(on_disk - groups)
+    )
+    empty = (
+        f"the suite matrix names {g} but tests/{g} has no *.sh"
+        for g in sorted(groups - on_disk)
+    )
+    outside = (
+        f"tests/{f} is outside a group: move it into a tests/<group>/ directory"
+        for f in stray
+    )
+    return [*missing, *empty, *outside]
+
+
 def problems():
     """Run every check and collect the problems.
 
@@ -79,6 +106,7 @@ def problems():
         *map(bad_shell, tracked("*.sh", "githooks/pre-push")),
         *map(bad_python, tracked("*.py")),
         *map(bad_workflow, sorted(Path(".github/workflows").glob("*.yml"))),
+        bad_test_groups(),
     )
     # flatten the per-file lists of messages
     return [problem for found in checks for problem in found]
