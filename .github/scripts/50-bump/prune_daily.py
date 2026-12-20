@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Delete old daily images of ONE container package (octarine-os, octarine-os-dx or
-octarine-os-gx) and their cosign signatures.
+"""Delete old daily images of ONE container package (octarine-os) and their cosign signatures.
 
 Reads the package versions (the output of `gh api --paginate
 <package>/versions?per_page=100`, one or several JSON arrays) on stdin.
@@ -15,10 +14,8 @@ signature version (`sha256-<digest>.sig`) of each deleted image is deleted with 
 so is a signature whose image digest is not a version of this package at all (provable
 from the list).
 
-PROTECT (space separated sha256 digests, set by the workflow) lists images that must
-never be deleted: the digest behind each image's own `latest` and the base image of each
-variant `latest` (dx, gx; that is a label of the variant image, so the workflow reads it
-and passes it in).
+PROTECT (space separated sha256 digests, set by the workflow from prune_plan.py) lists
+images that must never be deleted: the digest behind the image's own `latest`.
 
 DRY_RUN (default true) only prints the plan. API_BASE (e.g.
 users/<owner>/packages/container/<name>) is needed to delete. More than MAX_DELETES
