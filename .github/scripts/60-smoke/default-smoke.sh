@@ -99,16 +99,12 @@ warn "scheduler units: the template and the polkit rule ship, the helpers and th
 warn "no scheduler is enabled or started by the image (preset disables, no wants link)" "grep -qx \"disable scx@\\*.service\" /usr/lib/systemd/system-preset/00-octarine-scx.preset && ! ls /etc/systemd/system/*.wants/ 2>/dev/null | grep -q ^scx@"
 warn "ghostty: installed with its desktop file, an icon the hicolor cache lists and a working --version" "test -x /usr/bin/ghostty && test -f /usr/share/applications/com.mitchellh.ghostty.desktop && test -f /usr/share/icons/hicolor/256x256/apps/com.mitchellh.ghostty.png && grep -aq com.mitchellh.ghostty /usr/share/icons/hicolor/icon-theme.cache && /usr/bin/ghostty --version >/dev/null"
 warn "source and build records ship for every binary component" "for i in scx extest ghostty; do test -s /usr/share/licenses/octarine-binaries/\$i/SOURCE && test -s /usr/share/licenses/octarine-binaries/\$i/BUILDINFO || exit 1; done"
-# Sunshine (octarine-bins component; installed only when the binaries image carries it, so its license directory is the marker). A missing
-# capability breaks KMS capture only, a missing file breaks game streaming only, neither stops boot or updates.
-if test -d /usr/share/licenses/octarine-binaries/sunshine; then
-	warn "sunshine: binary, user unit, udev rules, modules-load file and file capabilities (cap_sys_admin, cap_sys_nice) are installed" "test -x /usr/bin/sunshine && test -f /usr/lib/systemd/user/app-dev.lizardbyte.app.Sunshine.service && test -f /usr/lib/udev/rules.d/60-sunshine.rules && test -f /usr/lib/modules-load.d/60-sunshine.conf && getcap /usr/bin/sunshine | grep cap_sys_admin | grep -q cap_sys_nice"
-else
-	echo "INFO sunshine not in the binaries image (installed once octarine-bins promotes it)"
-fi
+# Streaming hosts (the Sunshine Flatpak, Steam Remote Play): uinput access, the uhid module and the virtual-gamepad device rules are image files of our own
+warn "streaming input files exist (udev rules for uinput, uhid and virtual gamepads, modules-load uhid)" "test -s /usr/lib/udev/rules.d/60-octarine-streaming-input.rules && grep -qx uhid /usr/lib/modules-load.d/60-octarine-streaming-input.conf"
 echo "== binaries components skipped (octarine-bins ships them, this image has no reader yet; absent is good)"
 cat /usr/share/octarine-os/binaries-skipped 2>/dev/null || true
-warn "no octarine-bins component was skipped as unknown ($(cat /usr/share/octarine-os/binaries-skipped 2>/dev/null | tr '\n' ' ')): add its reader to install-binaries.sh" "! test -s /usr/share/octarine-os/binaries-skipped"
+# sunshine is skipped on purpose (2026-12-20: the Flatpak is used, the image installs no native Sunshine), so it does not count
+warn "no octarine-bins component was skipped as unknown ($(cat /usr/share/octarine-os/binaries-skipped 2>/dev/null | tr '\n' ' ')): add its reader to install-binaries.sh" "! grep -vx sunshine /usr/share/octarine-os/binaries-skipped"
 
 # ---- Services
 # pcp is an optional package: its units are enabled only when it is installed
@@ -161,6 +157,10 @@ for p in gstreamer1-plugins-bad gstreamer1-plugins-ugly fish gum niri noctalia b
 	if rpm -q $p >/dev/null 2>&1; then echo "INFO optional package $p installed"; else echo "INFO optional package $p NOT installed"; fi
 done
 warn "the virthost-setup recipe file ships and the main justfile imports it" "test -s /usr/share/ublue-os/just/75-octarine-virthost.just && grep -qF 75-octarine-virthost.just /usr/share/ublue-os/justfile"
+# Host gamescope only (the Flatpak gamescope extension cannot use file capabilities): 11-gamescope-caps.sh sets CAP_SYS_NICE when the optional package is installed
+if rpm -q gamescope >/dev/null 2>&1; then
+	warn "gamescope has CAP_SYS_NICE" "getcap /usr/bin/gamescope | grep -q cap_sys_nice"
+fi
 warn "the image's /etc/gamemode.ini ships next to the package's own (the /etc copy wins)" "test -s /etc/gamemode.ini"
 # removed from the image (2026-11-13): the owner installs these as user extensions; they must not be shipped
 warn "Just Perfection, ddterm and Freon are not shipped (packages and extension directories)" "! rpm -q gnome-shell-extension-just-perfection gnome-shell-extension-ddterm gnome-shell-extension-freon >/dev/null 2>&1 && ! ls -d /usr/share/gnome-shell/extensions/just-perfection-desktop@just-perfection /usr/share/gnome-shell/extensions/ddterm@amezin.github.com /usr/share/gnome-shell/extensions/freon@UshakovVasilii_Github.yahoo.com >/dev/null 2>&1"
@@ -169,7 +169,8 @@ warn "zsh login files source /etc/profile (brew.sh relies on it)" "grep -q /etc/
 # ---- Release, identity, boot
 warn "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE fedora: the base became Fedora Remix on 2026-12-15)" "( . /etc/os-release; [ \"\$ID\" = fedora ] || { [ \"\$ID\" = fedora-remix ] && case \" \$ID_LIKE \" in *\" fedora \"*) true;; *) false;; esac; } )"
 warn "release matches a numeric base tag ($BASE_TAG)" "case \"$BASE_TAG\" in [0-9]*) grep -qx \"VERSION_ID=$BASE_TAG\" /etc/os-release;; esac"
-warn "no image ships an iommu kernel argument (it is opt-in: ujust virthost-setup; any kargs.d file mentioning iommu fails)" "! grep -rqs iommu /usr/lib/bootc/kargs.d"
+warn "boot and hardware files exist (kargs.d with iommu=pt and the amdgpu ppfeaturemask, the Scarlett WirePlumber drop-in, sshd key-pair-only hardening)" "grep -q iommu=pt /usr/lib/bootc/kargs.d/20-octarine-os.toml && grep -q ppfeaturemask /usr/lib/bootc/kargs.d/20-octarine-os.toml && test -s /usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf && grep -qx 'AuthenticationMethods publickey' /etc/ssh/sshd_config.d/45-hardening.conf"
+warn "systemd-remount-fs.service is masked (it fails on the read-only composefs root)" "[ \"\$(readlink /etc/systemd/system/systemd-remount-fs.service)\" = /dev/null ]"
 warn "initramfs holds the watermark" "lsinitrd /usr/lib/modules/*/initramfs.img | grep -qF usr/share/plymouth/themes/octarine/watermark.png"
 warn "GDM logo override compiled" "GSETTINGS_BACKEND=memory gsettings --schemadir /usr/share/glib-2.0/schemas get org.gnome.login-screen logo | grep -qF octarine-logo.png"
 warn "plymouth watermark is ours" "cmp /usr/share/plymouth/themes/octarine/watermark.png /usr/share/octarine-os/logo/octarine-logo.png"
@@ -186,6 +187,7 @@ warn "dev-toolbox settings" "grep -q ^TOOLS= /usr/share/ublue-os/distrobox/dev-t
 warn "dconf profile lists the distro database" "grep -qx system-db:distro /etc/dconf/profile/user"
 warn "dconf distro database holds the enabled extensions (dconf update ran over our keyfile)" "grep -aq enabled-extensions /etc/dconf/db/distro"
 warn "every extension enabled by default is shipped (directory in the image), or the build recorded a missing optional package" "for u in \$(grep ^enabled-extensions= /etc/dconf/db/distro.d/90-octarine-os | grep -o \"[A-Za-z0-9._-]*@[A-Za-z0-9._-]*\"); do test -d /usr/share/gnome-shell/extensions/\$u || test -s /usr/share/octarine-os/optional-packages-missing || exit 1; done"
+warn "dconf distro database holds the 45-minute idle and lock defaults, and the motd skips root" "grep -aq idle-delay /etc/dconf/db/distro && grep -aq lock-delay /etc/dconf/db/distro && grep -q 'id -u' /usr/libexec/octarine-os/motd"
 warn "the fastfetch default configuration parses as JSON once the full-line // comments are removed" "grep -vE '^[[:space:]]*//' /etc/xdg/fastfetch/config.jsonc | jq -e ."
 for f in /usr/share/fish/vendor_conf.d/octarine-os-*.fish /usr/share/fish/vendor_functions.d/y.fish; do
 	warn "fish accepts $f" "fish --no-execute $f"
@@ -193,7 +195,7 @@ done
 warn "niri config parts shipped (/etc/niri)" "test -s /etc/niri/config.kdl && test -s /etc/niri/40-binds.kdl && test -s /etc/niri/50-noctalia.kdl && test -s /etc/niri/35-gestures.kdl && test -s /etc/niri/45-workspaces.kdl && test -s /etc/niri/60-window-rules.kdl"
 warn "niri-setup source files shipped" "test -s /usr/share/octarine-os/niri-setup/niri-portals.conf && test -s /usr/share/octarine-os/niri-setup/10-octarine-os.toml && test -s /usr/share/octarine-os/niri-setup/keybinds/standard.kdl.in && test -s /usr/share/octarine-os/niri-setup/keybinds/compact.kdl.in && test -s /usr/share/octarine-os/niri-setup/keybinds/hhkb.kdl.in"
 warn "niri accepts the shipped config when niri is installed" "! command -v niri || niri validate -c /etc/niri/config.kdl"
-warn "flatpak preinstall list" "test -s /usr/share/flatpak/preinstall.d/gnome.preinstall"
+warn "flatpak preinstall lists (gnome and the owner's own)" "test -s /usr/share/flatpak/preinstall.d/gnome.preinstall && test -s /usr/share/flatpak/preinstall.d/kevin.preinstall"
 
 # ---- ujust recipes (the assembled justfile)
 summary=$(just --justfile /usr/share/ublue-os/justfile --summary 2>&1)

@@ -98,6 +98,9 @@ echo "::endgroup::"
 # Prebuilt binaries and the scheduler registry
 /ctx/10-binaries.sh
 
+# CAP_SYS_NICE for the host gamescope (only when the optional package is installed)
+/ctx/11-gamescope-caps.sh
+
 ## late stage changes
 # Systemd
 /ctx/17-cleanup.sh

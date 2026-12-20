@@ -3,10 +3,11 @@
 # `ujust toggle-user-motd`: file present = off). Called by /etc/profile.d/user-motd.sh (bash and zsh login shells) and, when the
 # owner wires it, by a fish_greeting function. Prints `fastfetch` when it is installed (it reads ~/.config/fastfetch/config.jsonc,
 # then /etc/xdg/fastfetch/config.jsonc: no --config here), else one tip from the base image's tip files, else /etc/user-motd.
-# Silent (exit 0) without a terminal on stdout, with the flag, without $HOME, or when OCTARINE_MOTD_SHOWN is set. Never fails
+# Silent (exit 0) for root (root never gets the motd), without a terminal on stdout, with the flag, without $HOME, or when OCTARINE_MOTD_SHOWN is set. Never fails
 # the shell: always exit 0; no network; the tips are read from local files only.
 # Test hooks: OCTARINE_MOTD_FORCE_TTY=1 (pretend stdout is a terminal), OCTARINE_MOTD_TIPS (tip directory), OCTARINE_MOTD_FILE.
 set -u
+[ "$(id -u)" != 0 ] || exit 0
 [ -z "${OCTARINE_MOTD_SHOWN:-}" ] || exit 0
 if [ "${OCTARINE_MOTD_FORCE_TTY:-}" != 1 ] && [ ! -t 1 ]; then exit 0; fi
 [ -n "${HOME:-}" ] && [ -d "${HOME}" ] || exit 0

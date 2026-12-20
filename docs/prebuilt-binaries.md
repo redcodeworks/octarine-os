@@ -1,7 +1,7 @@
 # Prebuilt binaries (the octarine-bins image)
 
 The few programs the images carry that Fedora does not package (the sched_ext schedulers `scx_*`, the `extest` libraries for Steam Input on
-Wayland, Ghostty, and the Sunshine game-streaming host once octarine-bins publishes it) are built in the separate repository `redcodeworks/octarine-bins`, which publishes one small signed image,
+Wayland and Ghostty) are built in the separate repository `redcodeworks/octarine-bins`, which publishes one small signed image,
 `ghcr.io/redcodeworks/octarine-bins`, with its own signing key.
 
 This repository uses the floating `latest` tag of that image (the octarine-bins repository moves it only when it promotes a tested image). Each
@@ -15,14 +15,4 @@ builder happen in the octarine-bins repository. See the [main README](../README.
 
 ## Sunshine
 
-Sunshine (GPL-3.0) is the game-streaming host for Moonlight. When the binaries image carries it, the installer places its files under `/usr`
-(program, systemd user unit, udev rules, a module-load file for `uhid`, desktop entries, web UI) and gives the program the file capabilities it
-needs for screen capture (`cap_sys_admin`, `cap_sys_nice`). Sunshine is not required yet: an older binaries image without it builds as before.
-
-Nothing starts by itself. After booting an image that has it:
-
-- Start it for your session: `systemctl --user enable --now app-dev.lizardbyte.app.Sunshine.service` (the web UI is on port 47990).
-- Open the firewall for it (the service definition `sunshine` ships, and the default zone names it): `sudo firewall-cmd --add-service=sunshine --permanent`
-  only if you use another zone.
-- Check hardware encoding: `vainfo` should list H.264 and HEVC with `VAEntrypointEncSlice`.
-- If virtual input is refused, check that you are in the `input` group.
+The image does not install Sunshine. Run the Flathub Flatpak (`dev.lizardbyte.app.Sunshine`) as your own install. What the image provides for it: the firewalld service `sunshine` (ports 47984, 47989, 47990, 48010 TCP and 47998 to 48000 UDP, named by the default zone), and `/usr/lib/udev/rules.d/60-octarine-streaming-input.rules` plus `/usr/lib/modules-load.d/60-octarine-streaming-input.conf` (access to `uinput` and `uhid`, the `uhid` module, and the virtual gamepads, keyboards and mice). If octarine-bins still publishes a `sunshine` component, the installer skips it on purpose.

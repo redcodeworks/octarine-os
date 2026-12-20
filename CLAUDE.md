@@ -89,6 +89,14 @@ history, CI or branching internals. American English. No test reads the README.
   its upstream fix is in the image).
 - **Binaries** (`10`): see "Prebuilt binaries". **Services** (`17`): only brew units, `octarine-keep-deployments.service`, global
   `podman.socket`, pcp units when pcp is installed; `sshd`, `tailscaled`, `cockpit.service`, snapper timers stay off.
+- **gamescope capability** (`11-gamescope-caps.sh`, after the binaries step, 2026-12-20, Kevin): when the optional package `gamescope` is installed, `setcap
+  cap_sys_nice+ep /usr/bin/gamescope` and a `getcap` check; a failure of either FAILS the build (hooks `GAMESCOPE_BIN`,
+  `GAMESCOPE_SETCAP`, `GAMESCOPE_GETCAP`, test `tests/image/gamescope-caps.sh`); a smoke `warn` checks it. It applies to the HOST gamescope only: the
+  Flatpak gamescope extension runs in a sandbox that cannot use file capabilities. AT_SECURE caveat: a binary with file capabilities makes the loader
+  strip `LD_PRELOAD` and similar variables from ITS OWN environment, so anything that relies on `LD_PRELOAD` set in the environment before the host
+  gamescope starts is lost for gamescope and its children. A preload passed as a `flatpak run --env=` argument is not affected. Checked 2026-12-20: no
+  recipe, desktop file or snippet in this repository starts the host gamescope with `LD_PRELOAD` in its environment (`ujust gaming-setup`'s launcher runs
+  `flatpak run --command=gamescope` with `--env=LD_PRELOAD`, i.e. the Flatpak one).
 - **Initramfs and identity** (`19`, `21`): dracut runs with `--add ostree`, the plymouth watermark must be in the initramfs; `IMAGE_ID`,
   `IMAGE_VERSION` and `PRETTY_NAME` (`octarineOS (<version>)`, shown in the boot menu) are written AFTER dracut (dracut copies os-release into
   the initramfs). The version is `<YYYYMMDD>-<short sha>`, channel-neutral, also the OCI version label.
@@ -104,7 +112,7 @@ The scx schedulers, the extest libraries and Ghostty are built, signed and promo
 images" below). `install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
 libraries in THIS image (`ldd`; 32-bit extest needs only libc-level libraries) and records licenses and sources under
 `/usr/share/licenses/octarine-binaries/`. `gen-schedulers.sh` generates the scheduler registry, `scx@` units and polkit rule from the manifest;
-nothing is enabled (preset says disable). Components (scx, extest, ghostty, sunshine): a KNOWN one (an `install_<name>` function) is strict (the `required` list scx, extest, ghostty must be present, a broken one fails the build); an UNKNOWN one in `/binaries/COMPONENTS` is skipped, not installed, not ldd-checked, logged with a `::warning::`, recorded in `/usr/share/octarine-os/binaries-skipped` and warned about by the smoke test (since 2026-12-20, because the image floats on `latest`: a new component may be PUBLISHED before it is read here, but needs its reader here before it is INSTALLED); a component name outside letters, digits, dash and underscore fails the build. The layout of known components is unchanged. **Sunshine** (added 2026-12-20, `install_sunshine`, the same tree reader as ghostty via `install_tree`): installed when the binaries image has it, NOT in the `required` list yet (add it once `octarine-bins:latest` carries it; until then an older image builds without it); it is ldd-checked strictly when present, and `miniupnpc` (its one library the base lacks) is in `required-fedora.txt`, so a broken package fails at the package step, not at the ldd check. `setcap cap_sys_admin,cap_sys_nice+p /usr/bin/sunshine` runs right after the copy and is verified with `getcap` (a failure fails the build). File capabilities survive the rest of the pipeline: the layer tar of `podman build` and chunkah's rechunk (it reads every non-`trusted.*` xattr and writes it as PAX `SCHILY.xattr.*`, read from its source) keep `security.capability`, and ostree stores xattrs; nothing after `10-binaries` rewrites the file. The smoke test warns (not fatal: it breaks KMS capture only) when `getcap` does not show them. The user unit is not enabled; the firewalld service `sunshine` (exact ports, `system_files/usr/lib/firewalld/services/sunshine.xml`) is named by the zone; `vainfo` encode support cannot be checked in CI. Tests: `tests/image/install-binaries.sh`,
+nothing is enabled (preset says disable). Components (scx, extest, ghostty): a KNOWN one (an `install_<name>` function) is strict (the `required` list scx, extest, ghostty must be present, a broken one fails the build); an UNKNOWN one in `/binaries/COMPONENTS` is skipped, not installed, not ldd-checked, logged with a `::warning::`, recorded in `/usr/share/octarine-os/binaries-skipped` and warned about by the smoke test (since 2026-12-20, because the image floats on `latest`: a new component may be PUBLISHED before it is read here, but needs its reader here before it is INSTALLED); a component name outside letters, digits, dash and underscore fails the build. The layout of known components is unchanged. **Sunshine** (Kevin, 2026-12-20: "remove the native sunshine build from the image"): the image installs NO native Sunshine; he runs the Flathub Flatpak `dev.lizardbyte.app.Sunshine`. `install_sunshine`, its `setcap`, the `miniupnpc` package and the smoke checks are gone; a `sunshine` component that octarine-bins still ships is SKIPPED like any unknown component (logged, listed in `binaries-skipped`; the smoke warn ignores that one name; `tests/image/install-binaries.sh` covers it). What stays for the Flatpak: the firewalld service `sunshine` (named by the zone, same ports), and OUR OWN `usr/lib/udev/rules.d/60-octarine-streaming-input.rules` (uinput and uhid access, virtual gamepads; adapted from Sunshine's rules, GPL-3.0, credited in the file) and `usr/lib/modules-load.d/60-octarine-streaming-input.conf` (`uhid`), checked by one smoke warn. Tests: `tests/image/install-binaries.sh`,
 `schedulers.sh`. `ujust scheduler` picks a scheduler at boot and for GameMode time; helper scripts are in `/usr/libexec/octarine-os/`
 (`scx-*`, `gamemode-start/end`). Details and the trust notes for the polkit rule: archive "Prebuilt binaries", "sched_ext schedulers".
 
@@ -160,7 +168,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `latest` only after the signature was checked), `alert` (one issue `ci-failure-default` per streak of failures on `main`).
 - **Tags.** `testing` pushes publish immutable `testing-<sha>`/`testing-<date>-<sha>` first; the moving `testing` tags move only after the
   digest is signed and verified. `main` publishes dated tags, then `publish-latest.yml` moves `latest`. Scheduled builds add `daily-YYYYMMDD`
-  (`prune-daily.yml` keeps 14). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
+  (`prune-daily.yml` keeps 14; its plan is `50-bump/prune_plan.py`, ONE package, octarine-os, and a failed `latest` lookup stops the run). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
 - **Input hash** (`10-plan/inputs_hash.py vanilla`): hash of every tracked file that is neither docs-only (`docs_only.py`: top-level `*.md`,
   `docs/**`, `tests/**`, LICENSE) nor pipeline-only. It is the label `io.github.redcodeworks.octarine-os.vanilla-inputs` (the name stayed from
   the variant era); `plan_vanilla_reuse.py`, `plan_promote.py` and the scheduled skip compare it (the floating brew and bins digests are compared separately, see "Homebrew, floating upstream images").
@@ -210,9 +218,12 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   (`Restart=on-failure`, `RestartSec=60`); `NetworkManager-wait-online` is enabled. `ujust toggle-updates` and `ujust update` use one table of
   sources (`lib/update-services.sh`: image, flatpak, distrobox, brew update, brew upgrade).
 - No `u2f_keys`, private keys or `.env` in `system_files/` (the build guard and gitleaks reject them). `just` takes positional arguments only.
-- Kernel arguments applied with `rpm-ostree kargs` are PENDING until the reboot, and a `bootc upgrade` before that reboot replaces them
-  (staged from the booted deployment): reboot between applying one and the next image update (`kargs.sh` warns in the recipes). No image
-  ships a kernel argument; `iommu=pt` is opt-in through `ujust virthost-setup`.
+- Kernel arguments: the image ships `usr/lib/bootc/kargs.d/20-octarine-os.toml` with `iommu=pt` and `amdgpu.ppfeaturemask=0xfff7ffff` (the owner's
+  machine; this image has ONE user, so personal system-level settings go straight into the image and home-level config stays in dot-files). `bootc`
+  applies them when a deployment that carries the file is staged and booted. The `hardware-setup` steps `amd-kargs` and `iommu` and `lib/kargs.sh` stay
+  as recipes; arguments applied with `rpm-ostree kargs` are PENDING until the reboot, and a `bootc upgrade` before that reboot replaces them
+  (staged from the booted deployment): reboot between applying one and the next image update (`kargs.sh` warns in the recipes). An argument set by
+  hand that the image now also ships should be removed with `rpm-ostree kargs --delete` to avoid a duplicate.
 - Commits: explicit paths, the message says why, no Co-Authored-By trailer. Never push `main`, never touch `cosign.key`. `AGENTS.md` is a
   notice for outside agents and does not apply to the owner's sessions.
 - Scope: work only inside this repo; anything outside (another repo, a live machine, `rpm-ostree`, `sudo`) is a `Needs from hub:` request.
@@ -266,7 +277,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
 ## Defaults that deviate from stock Fedora
 
 - **PAM:** `pam_u2f sufficient` for sudo and polkit (touch instead of password; the password still works with no key registered; no PIN);
-  30-minute sudo timeout. **Firewall:** zone `FedoraWorkstation` with named services (Sunshine, Steam streaming, GSConnect, Tailscale), the
+  30-minute sudo timeout. **Firewall:** zone `FedoraWorkstation` with named services (Sunshine Flatpak ports, Steam streaming, GSConnect, Tailscale), the
   wide high-port range removed; a zone naming a missing service makes firewalld silently fall back, so check with
   `firewall-cmd --check-config`. **sshd:** off, `45-hardening.conf` (no root login, no forwarding). **sysctl:** overcommit, `kptr_restrict`,
   `ptrace_scope`, high `vm.max_map_count`, BBR, zram, SysRq. **Cockpit:** the web service is a privileged container (Quadlet
@@ -294,3 +305,18 @@ Edit `config/image.env` (`IMAGE_NAME`, `REPO_ORGANIZATION`, `IMAGE_DESC`), gener
 `cosign.pub`, create a protected environment `signing` limited to `main` and `testing` with the private key as the `SIGNING_SECRET` secret,
 never commit `cosign.key`, review `build.sh` and `system_files/`, enable Actions and make the GHCR package public. The rulesets for `testing`
 and `main` are applied by the hub (checks listed under "Branching and CI").
+
+## Other personal system defaults (2026-12-20, one user)
+
+- `usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf`: 2048-frame ALSA periods and 512 headroom for the Focusrite Scarlett (pro-audio profile;
+  256 crackled when the CPU was briefly busy). `etc/ssh/sshd_config.d/45-hardening.conf` now also allows key pairs only (`PasswordAuthentication no`,
+  `KbdInteractiveAuthentication no`, `PubkeyAuthentication yes`, `AuthenticationMethods publickey`); sshd stays off. Test: `tests/image/boot-hardware.sh`
+  (TOML parse, bracket balance, `sshd -t` and `sshd -T` against a throwaway host key).
+- Desktop defaults (same date): `90-octarine-os` sets `idle-delay=uint32 2700`, `lock-delay=uint32 0` and `lock-enabled=true` (blank and lock after 45
+  minutes); the motd script exits silently for root. Test: `tests/image/desktop-defaults.sh` (`dconf compile` into a temp file, the motd with a stub `id`).
+- `systemd-remount-fs.service` is masked (`etc/systemd/system/systemd-remount-fs.service` is a symlink to `/dev/null`; the repo carries it as a git symlink and
+  the build's `cp -a` keeps it): it failed on every boot because the root is a read-only composefs overlay (`fsconfig() failed: overlay: No changes allowed in
+  reconfigure`). Test: `tests/image/remount-mask.sh`.
+- Flatpak preinstall lists: `gnome`, `mozilla`, `tools` and `kevin` (the owner's own apps, added 2026-12-20; the one-user rule applies). Steam, Lutris, ProtonUp-Qt and LACT are
+  installed by the gaming recipes and Gear Lever by `user-setup`, so they are not in a list. Test: `tests/image/preinstall-lists.sh` (every header parses, `Branch=stable`
+  follows, no id twice).
