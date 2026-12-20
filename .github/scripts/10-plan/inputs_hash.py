@@ -50,6 +50,10 @@ def is_pipeline_only(path: str) -> bool:
     ):
         return True
 
+    # the promotion workflow's script (the Promote to main workflow)
+    if path.startswith(".github/scripts/90-promote/") and path.endswith(".py"):
+        return True
+
     # every bump script, however many there are
     if path.startswith(".github/scripts/50-bump/bump_") and path.endswith(".py"):
         return True
@@ -59,6 +63,7 @@ def is_pipeline_only(path: str) -> bool:
         ".github/workflows/rollback-latest.yml",
         ".github/workflows/bump-pins.yml",
         ".github/workflows/prune-daily.yml",
+        ".github/workflows/promote-to-main.yml",
         ".github/workflows/require-testing-branch.yml",
         ".github/workflows/test.yml",
     ):

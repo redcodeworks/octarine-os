@@ -38,7 +38,7 @@ history, CI or branching internals. American English. No test reads the README.
   and release recipes, not in the image; `just check` = `just --fmt --check`); `githooks/` (opt-in `just install-hooks`: gitleaks pre-push,
   `ruff format` and `shfmt` pre-commit when installed).
 - `.github/workflows/`: `test.yml`, `build.yml`, `publish-latest.yml` (reusable, called by `build.yml`), `bump-pins.yml`,
-  `require-testing-branch.yml`, and the manual `rollback-latest.yml` and `prune-daily.yml` (keep them as they are). CI scripts are Python under
+  `promote-to-main.yml`, `require-testing-branch.yml`, and the manual `rollback-latest.yml` and `prune-daily.yml` (keep them as they are). CI scripts are Python under
   `.github/scripts/<NN-stage>/` (uv-locked, `uv run --frozen --no-dev python -I ...`, tested by `tests/py`); the smoke tests
   (`60-smoke/default-smoke.sh`, `compiler-smoke.sh`) stay shell because they run inside the image. `.archive/shell-ci` keeps the old shell CI.
 - `tests/`: `tests/image/*.sh` and `tests/recipes/*.sh` (stub-based behavior tests, run by `test.yml` in plain Fedora 45 containers) and
@@ -128,6 +128,15 @@ nothing is enabled (preset says disable). A layout change in octarine-bins must 
   pin left is chunkah (the brew and bins kinds and the `just brew-bump`/`just bins-bump` recipes were removed 2026-12-20). Actions are bumped by
   Dependabot (weekly, into `testing`, 7-day cooldown). Tool versions (cosign, just, gitleaks, zizmor), the runner label and keys change by hand.
   Details: archive "Pin bumps".
+- **Promote to main** (`promote-to-main.yml`, manual `workflow_dispatch` only, input `title`, `dry_run`; run it after the pin-bump PRs (chunkah) and any
+  other changes are merged into `testing`): the Python script `.github/scripts/90-promote/promote_pr.py` reads the state from the API and AMENDS the one open `testing` ->
+  `main` PR, CREATES one when none is open, does nothing when `main..testing` is empty and refuses (exit 1) when more than one is open or (exit
+  2) when the title is over 140 characters. The body lists the commits and a table of the required checks read from the testing tip. It never
+  merges. Because a PR written with `GITHUB_TOKEN` starts no workflow, the script posts the check run `require-testing-branch` itself
+  (`checks: write`) after verifying the guard's condition (head `testing`, same repository, base `main`); the real guard workflow is untouched.
+  The other two required checks are commit checks of the testing tip, which is the PR's head, so they are already attached. Run:
+  `gh workflow run promote-to-main.yml --ref testing [-f title=...] [-f dry_run=true]` or the Actions tab; the Actions tab lists it only once
+  the file is on `main` (it arrives with its own first promotion). Pipeline-only in `inputs_hash.py`.
 
 ## Branching and CI
 
