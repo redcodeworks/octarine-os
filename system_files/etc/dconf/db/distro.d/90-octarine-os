@@ -11,7 +11,8 @@ enable-hot-corners=false
 button-layout='appmenu:minimize,maximize,close'
 
 [org/gnome/shell]
-# Replaces the packaged default list, so the first entry is that default (Fedora's background logo). The other two
+# Replaces the packaged default list. The base became Fedora Remix (generic logos) on 2026-12-15 and no longer ships the
+# background-logo extension, so it is not listed. The two listed
 # extensions ship with the image: tray icons for apps that still use them, and the phone integration whose firewall
 # service the image already opens. A uuid that is not installed is ignored by GNOME Shell.
-enabled-extensions=['background-logo@fedorahosted.org', 'appindicatorsupport@rgcjonas.gmail.com', 'gsconnect@andyholmes.github.io']
+enabled-extensions=['appindicatorsupport@rgcjonas.gmail.com', 'gsconnect@andyholmes.github.io']
