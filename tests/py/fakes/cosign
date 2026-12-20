@@ -32,6 +32,12 @@ messages = {
     "badsig": "Error: no matching signatures: invalid signature when validating ASN.1 encoded signature",
     "down": "Error: context deadline exceeded",
 }
+# COSIGN_BAD_REF=<text>: only a verify whose reference ends with the text fails as a bad signature (for example the digest of a manifest list whose
+# linux/amd64 child is signed)
+bad_ref = os.environ.get("COSIGN_BAD_REF")
+if bad_ref and args[:1] == ["verify"] and any(a.endswith(bad_ref) for a in args):
+    print(messages["badsig"], file=sys.stderr)
+    sys.exit(1)
 if mode in messages:
     print(messages[mode], file=sys.stderr)
     sys.exit(1)

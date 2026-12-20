@@ -183,6 +183,115 @@ def test_an_unreadable_registry_is_a_read_error_not_a_missing_tag(pin):
     )
 
 
+# ---- upstream_pin (the Homebrew files image and the octarine-bins image float)
+BREW_IMAGE = "ghcr.io/ublue-os/brew"
+BINS_IMAGE = "ghcr.io/redcodeworks/octarine-bins"
+
+
+@pytest.fixture
+def upin(reg, tmp_path):
+    """A fake registry with a brew image and an octarine-bins image at `latest`, and a
+    runner for upstream_pin.py. Returns the runner (extra environment variables as
+    keyword arguments; image, var and key default to the brew image).
+    """
+    reg.put(BREW_IMAGE, "latest", '{"schemaVersion":2,"layers":["brew"]}')
+    reg.put(BINS_IMAGE, "latest", '{"schemaVersion":2,"layers":["bins"]}')
+    (tmp_path / "key.pub").write_text("key\n")
+
+    def run(image=BREW_IMAGE, var="BREW_PIN", **extra):
+        """Run upstream_pin.py for an image with the test environment plus the given variables."""
+        # start every run with empty output files
+        for name in ("env", "out", "sum"):
+            (tmp_path / name).write_text("")
+        return script(
+            "upstream_pin.py",
+            "--image",
+            image,
+            "--tag",
+            "latest",
+            "--key",
+            str(tmp_path / "key.pub"),
+            "--var",
+            var,
+            extra={
+                "GITHUB_ENV": str(tmp_path / "env"),
+                "GITHUB_OUTPUT": str(tmp_path / "out"),
+                "GITHUB_STEP_SUMMARY": str(tmp_path / "sum"),
+                **extra,
+            },
+        )
+
+    run.reg, run.tmp = reg, tmp_path
+    return run
+
+
+@pytest.mark.parametrize(
+    "image, var", [(BREW_IMAGE, "BREW_PIN"), (BINS_IMAGE, "BINS_PIN")]
+)
+def test_a_signed_floating_image_is_pinned_once_exported_and_logged(upin, image, var):
+    """A signed floating image is pinned once, exported to the environment and the step output."""
+    p = upin(image=image, var=var)
+    digest = upin.reg.tag(image, "latest")
+    assert p.returncode == 0 and f"{var}={digest}" in p.stdout
+    assert (upin.tmp / "env").read_text().strip() == f"{var}={digest}"
+    assert (upin.tmp / "out").read_text().strip() == f"{var.lower()}={digest}"
+    assert "resolved ONCE" in (upin.tmp / "sum").read_text()
+
+
+@pytest.mark.parametrize(
+    "mode, message",
+    [
+        ("badsig", "is not signed by"),
+        ("nosig", "no signature is visible"),
+        ("down", "could not be checked"),
+    ],
+)
+def test_an_unverified_floating_image_fails_closed_and_exports_nothing(
+    upin, mode, message
+):
+    """An image whose signature does not verify exports nothing and fails."""
+    p = upin(COSIGN_MODE=mode)
+    assert (
+        p.returncode == 1
+        and message in p.stderr
+        and (upin.tmp / "env").read_text() == ""
+        and (upin.tmp / "out").read_text() == ""
+    )
+
+
+def test_an_unreadable_or_missing_floating_tag_fails_closed(upin):
+    """A registry read error and a missing tag both stop the build, with different advice."""
+    p = upin(REG_READ_ERROR=BINS_IMAGE, image=BINS_IMAGE, var="BINS_PIN")
+    assert p.returncode == 1 and "registry read error" in p.stderr
+    p = upin(image="ghcr.io/ublue-os/nothing", var="X_PIN")
+    assert p.returncode == 1 and "cannot resolve" in p.stderr
+    assert (upin.tmp / "env").read_text() == ""
+
+
+def test_a_manifest_list_is_verified_through_its_amd64_child(upin):
+    """A manifest list without a signature of its own is accepted when its linux/amd64
+    child is signed, and refused when neither is.
+    """
+    child = "sha256:" + "e" * 64
+    lst = json.dumps(
+        {
+            "manifests": [
+                {
+                    "digest": "sha256:" + "f" * 64,
+                    "platform": {"os": "linux", "architecture": "arm64"},
+                },
+                {"digest": child, "platform": {"os": "linux", "architecture": "amd64"}},
+            ]
+        }
+    )
+    digest = upin.reg.put(BREW_IMAGE, "latest", lst)
+    p = upin(COSIGN_BAD_REF=digest)
+    assert p.returncode == 0 and f"BREW_PIN={digest}" in p.stdout
+    assert "linux/amd64 manifest" in (upin.tmp / "sum").read_text()
+    p = upin(COSIGN_MODE="badsig")
+    assert p.returncode == 1 and "is not signed by" in p.stderr
+
+
 # ---- chunkah_ref
 @pytest.fixture
 def chunkah(tmp_path, fakes):

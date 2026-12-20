@@ -2,8 +2,8 @@
 """Decides whether the digest pin of an EXTERNAL image (chunkah, which this repository
 does not own) has to move to its `latest` tag, and rewrites the pin when it has. Used by
 bump_run.py (the weekly workflow bump-pins.yml); run from the weekly workflow through
-bump_run.py. Run from the repository root. Usage: bump_pin.py chunkah (brew and
-octarine-bins are bumped through the `just brew-bump` / `just bins-bump` recipes.)
+bump_run.py. Run from the repository root. Usage: bump_pin.py chunkah (the Homebrew
+files image and octarine-bins float and have no pin since 2026-12-20.)
 
 chunkah (quay.io/coreos/chunkah, pinned in config/chunkah.env as KEY=VALUE lines) is
 verified KEYLESS (the GitHub Actions OIDC issuer and an identity under

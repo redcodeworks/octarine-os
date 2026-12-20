@@ -24,7 +24,7 @@ history, CI or branching internals. American English. No test reads the README.
 
 ## Layout
 
-- `Containerfile`: stages `brew` (pinned ublue brew files image) and `binaries` (pinned octarine-bins image), `ctx` (build scripts, package
+- `Containerfile`: stages `brew` (the ublue brew files image) and `binaries` (the octarine-bins image), both FROM `<image>:latest${PIN:+@}${PIN}`, `ctx` (build scripts, package
   lists, system_files, cosign.pub), then `FROM ${BASE_IMAGE}:${FEDORA_VERSION}${BASE_PIN:+@}${BASE_PIN}`, one `RUN` of `build.sh`, and
   `bootc container lint --fatal-warnings`. ARGs sit before the first FROM.
 - `build_files/`: `build.sh` (orchestrator, Bluefin's shape; every file derived from a Bluefin file has a header saying so) and its numbered
@@ -97,23 +97,37 @@ history, CI or branching internals. American English. No test reads the README.
 ## Prebuilt binaries (octarine-bins)
 
 The scx schedulers, the extest libraries and Ghostty are built, signed and promoted by the separate repository `redcodeworks/octarine-bins`
-(Kevin tried building it in this repository on 2026-12-20 and went back to the separate repository the same day; the design is in git history, branch `feat/bins-pin-switch`). `ARG BINS_TAG/BINS_DIGEST/BINS_IMAGE` in
-the Containerfile pin it by digest; `bump-pins.yml` proposes a new digest (verified with `keys/octarine-bins.pub`, `just bins-bump [tag]`
-writes it). `install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
+(Kevin tried building it in this repository on 2026-12-20 and went back to the separate repository the same day; the design is in git history, branch `feat/bins-pin-switch`). `ARG BINS_IMAGE` (default
+`ghcr.io/redcodeworks/octarine-bins:latest`) and `ARG BINS_PIN` in the Containerfile: the image FLOATS at `latest` (see "Floating upstream
+images" below). `install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
 libraries in THIS image (`ldd`; 32-bit extest needs only libc-level libraries) and records licenses and sources under
 `/usr/share/licenses/octarine-binaries/`. `gen-schedulers.sh` generates the scheduler registry, `scx@` units and polkit rule from the manifest;
-nothing is enabled (preset says disable). A layout change and the pin bump ship in one pull request. Tests: `tests/image/install-binaries.sh`,
+nothing is enabled (preset says disable). A layout change in octarine-bins must be accepted by the installer here first (reader first), because the next build takes whatever `latest` is. Tests: `tests/image/install-binaries.sh`,
 `schedulers.sh`. `ujust scheduler` picks a scheduler at boot and for GameMode time; helper scripts are in `/usr/libexec/octarine-os/`
 (`scx-*`, `gamemode-start/end`). Details and the trust notes for the polkit rule: archive "Prebuilt binaries", "sched_ext schedulers".
 
-## Homebrew and pin bumps
+## Homebrew, floating upstream images and pin bumps
 
-- Homebrew comes as files from `ghcr.io/ublue-os/brew` (pinned `BREW_TAG/BREW_DIGEST`, `just brew-bump [tag]` verifies with
-  `keys/ublue-os-brew-cosign.pub`). First-boot extraction and the 6-hourly `brew update` are on; the 8-hourly `brew upgrade` timer is off
-  (our preset wins). `/etc/profile.d/brew.sh` appends brew to the END of PATH.
-- `bump-pins.yml` (Monday 07:41 UTC, schedule runs from `main`): one job and one independent pull request per pin (chunkah, brew, bins), cut
-  from `testing`; merge any subset. Actions are bumped by Dependabot (weekly, into `testing`, 7-day cooldown). Tool versions (cosign, just,
-  gitleaks, zizmor), the runner label and keys change by hand. Details: archive "Pin bumps".
+- Homebrew comes as files from `ghcr.io/ublue-os/brew` (`ARG BREW_IMAGE`, default `:latest`, `ARG BREW_PIN`). First-boot extraction and the
+  6-hourly `brew update` are on; the 8-hourly `brew upgrade` timer is off (our preset wins). `/etc/profile.d/brew.sh` appends brew to the END
+  of PATH.
+- **Floating upstream images (Kevin, 2026-12-20).** The brew image and the octarine-bins image float at `latest`, like the base. Accepted
+  trade-off (Kevin's decision): these two images have no PR-reviewed pin any more; one run still uses ONE signature-verified digest; a signed
+  upstream push reaches the next build; the same repository commit can build a different image on another day (already true for the base).
+  How: the `plan` job of `build.yml` runs `10-plan/upstream_pin.py` once per image (resolves the tag to the sha256 of `skopeo inspect --raw`,
+  verifies the signature of that digest, or of its linux/amd64 child for a manifest list, with `keys/ublue-os-brew-cosign.pub` or
+  `keys/octarine-bins.pub`, FAILS CLOSED on any resolve or verify error) and passes `brew_pin` and `bins_pin` to `build_push`, which builds
+  FROM those digests (`BREW_PIN`, `BINS_PIN` build args; `base_pin.py` is a thin caller of the same code) and `just build` records them in the
+  labels `org.octarineos.upstream-brew` and `-bins` (plus a `-verified` label each). A local `just build` leaves the pins empty and builds on
+  `:latest`. Nothing in the repository changes when an upstream image moves, so the input hash cannot see it: the scheduled skip
+  (`plan_skip.py`: `BREW_NOW`/`BINS_NOW` against the labels of `latest`) builds when either digest moved or a label is missing, and the testing
+  reuse (`plan_vanilla_reuse.py`) reuses an older image only when its two labels equal this run's digests (an image from before the labels is
+  never reused: one build records them). `plan_promote.py` does not compare them: promoting retags the tested image as it is. The plan job
+  resolves the images on every run that may build (also promotions); a failure there fails the plan.
+- `bump-pins.yml` (Monday 07:41 UTC, schedule runs from `main`): one job and one independent pull request per pin cut from `testing`; the only
+  pin left is chunkah (the brew and bins kinds and the `just brew-bump`/`just bins-bump` recipes were removed 2026-12-20). Actions are bumped by
+  Dependabot (weekly, into `testing`, 7-day cooldown). Tool versions (cosign, just, gitleaks, zizmor), the runner label and keys change by hand.
+  Details: archive "Pin bumps".
 
 ## Branching and CI
 
@@ -127,7 +141,7 @@ nothing is enabled (preset says disable). A layout change and the pin bump ship 
   `suite (<group>)`, `secrets`, `zizmor`). The image is built when the change lands on `testing` (push) and on `main` (promotion), on the
   daily schedule (11:17 UTC, off the hour) and by manual dispatch. A dispatch from any other branch builds as validation only (nothing
   pushed or signed). A red build is fixed forward with a new branch.
-- **`build.yml` jobs.** `plan` (decides build, promote or nothing; docs-only pushes build nothing; a scheduled run skips while base digest,
+- **`build.yml` jobs.** `plan` (decides build, promote or nothing; docs-only pushes build nothing; a scheduled run skips while the base, brew and bins digests,
   repository content and `latest` are unchanged and `latest` is younger than 7 days), `build_push` (base pin, `just build`, size guard, smoke
   test, compiler smoke test, scx kernel check, rechunk with chunkah, Secure Boot check of the kernel with Universal Blue's key, push), `promote`
   (on `main`: retag the signed `testing` digest when the input hashes are equal), `sign` (environment `signing`, cosign key
@@ -138,7 +152,7 @@ nothing is enabled (preset says disable). A layout change and the pin bump ship 
   (`prune-daily.yml` keeps 14). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
 - **Input hash** (`10-plan/inputs_hash.py vanilla`): hash of every tracked file that is neither docs-only (`docs_only.py`: top-level `*.md`,
   `docs/**`, `tests/**`, LICENSE) nor pipeline-only. It is the label `io.github.redcodeworks.octarine-os.vanilla-inputs` (the name stayed from
-  the variant era); `plan_vanilla_reuse.py`, `plan_promote.py` and the scheduled skip compare it.
+  the variant era); `plan_vanilla_reuse.py`, `plan_promote.py` and the scheduled skip compare it (the floating brew and bins digests are compared separately, see "Homebrew, floating upstream images").
 - **Hub watch.** Project agents end their turn at the push; the hub's `ci-watch` reports each push. Failure alerts and rollback: archive
   "Failure alerts", "Publishing latest".
 

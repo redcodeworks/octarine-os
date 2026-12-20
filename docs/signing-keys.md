@@ -2,13 +2,15 @@
 
 `ublue-os-brew-cosign.pub` is the cosign public key of `ghcr.io/ublue-os/brew` (Universal Blue's
 files-only Homebrew image), copied from https://github.com/ublue-os/brew/blob/main/cosign.pub
-(2026-11-08, long-lived key). CI verifies the digest pinned in the Containerfile against it before the
-build. Not this image's own signing key (that is `cosign.pub` in the repo root). If upstream rotates
+(2026-11-08, long-lived key). CI resolves `ghcr.io/ublue-os/brew:latest` to a digest at the start of each run and verifies that digest against it before the
+build (`upstream_pin.py`). Not this image's own signing key (that is `cosign.pub` in the repo root). If upstream rotates
 its key, verification fails: re-read the file from the URL above and compare before replacing it.
 
 `ublue-os-main-cosign.pub` is the cosign public key of Universal Blue's `main` repository, read from
 https://github.com/ublue-os/main/blob/main/cosign.pub (2026-11-09; the akmods repository carries the same key). CI verifies the signature of the
 base image (`silverblue-main`) against it before building on it (`base_pin.py`).
+
+`octarine-bins.pub` is the cosign public key of the octarine-bins repository's image; CI verifies the digest of `ghcr.io/redcodeworks/octarine-bins:latest` against it at the start of each run (`upstream_pin.py`).
 
 Secure Boot of the kernel (no file here): `.github/scripts/40-report/secureboot_check.py` is Bluefin's and Aurora's `secureboot` recipe. It copies `vmlinuz` out of the built image and runs
 `sbverify --cert` with Universal Blue's kernel signing key, downloaded on every run from

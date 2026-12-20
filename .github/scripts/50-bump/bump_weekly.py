@@ -34,12 +34,8 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "00-lib"), str(HERE)]
 import ci  # noqa: E402
 
-NOTES = {
-    "bins": (
-        " The new octarine-bins digest (the prebuilt binaries) was verified with `keys/octarine-bins.pub`; the testing build after the merge is the first OS build with those binaries "
-        "(its ldd, 32-bit, terminfo and file-conflict checks run there). Check the scheduler READMEs when the schedulers change."
-    ),
-}
+# per-pin text for the pull request body (none now: chunkah is the only pin)
+NOTES = {}
 BODY = """One commit, one pin; this pull request is independent of the other bump pull requests (merge any subset, in any order, and close the rest).
 
 | pin | from | to | what changed upstream | days the new value has existed |
@@ -148,9 +144,7 @@ def main(argv=None):
 
     # without pins there is nothing to do and that is a mistake in the call
     if not pins:
-        ci.log.error(
-            'BUMP_PINS is empty (the pins to bump, e.g. BUMP_PINS="bins brew")'
-        )
+        ci.log.error('BUMP_PINS is empty (the pins to bump, e.g. BUMP_PINS="chunkah")')
         return 1
     dry = bool(os.environ.get("DRY_RUN"))
 
