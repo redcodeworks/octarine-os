@@ -254,6 +254,8 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `ujust toggle-motd`, interactive shells only), plymouth theme and logo files (`usr/share/octarine-os/logo`). Selection rule for anything
   taken from the owner's dot-files repo: include only what suits any user and needs nothing personal; when in doubt exclude. Details:
   archive "System defaults", "Logo files", "The motd".
+  `octarine-logo.png` (GDM login logo and Plymouth watermark, one file, 326x50 since 2026-12-20, 70% of the old 465x72; Plymouth draws the
+  watermark at native size) is the `dark-full` source resized with Lanczos; regenerate from it, never resample the small file.
 - **niri and Noctalia** (optional packages, a second session at login): configs in `/etc/niri/*.kdl`, `ujust niri-setup` writes the user part
   (config, portal file, keybind layout, Noctalia polkit agent). Archive "niri setup".
 - **Boot menu** (`octarine-keep-deployments.service` at each boot): keeps the newest three deployments of the latest kernel and one of each of
