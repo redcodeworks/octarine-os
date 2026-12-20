@@ -89,6 +89,14 @@ history, CI or branching internals. American English. No test reads the README.
   its upstream fix is in the image).
 - **Binaries** (`10`): see "Prebuilt binaries". **Services** (`17`): only brew units, `octarine-keep-deployments.service`, global
   `podman.socket`, pcp units when pcp is installed; `sshd`, `tailscaled`, `cockpit.service`, snapper timers stay off.
+- **gamescope capability** (`11-gamescope-caps.sh`, after the binaries step, 2026-12-20, Kevin): when the optional package `gamescope` is installed, `setcap
+  cap_sys_nice+ep /usr/bin/gamescope` and a `getcap` check; a failure of either FAILS the build (same policy as sunshine; hooks `GAMESCOPE_BIN`,
+  `GAMESCOPE_SETCAP`, `GAMESCOPE_GETCAP`, test `tests/image/gamescope-caps.sh`); a smoke `warn` checks it. It applies to the HOST gamescope only: the
+  Flatpak gamescope extension runs in a sandbox that cannot use file capabilities. AT_SECURE caveat: a binary with file capabilities makes the loader
+  strip `LD_PRELOAD` and similar variables from ITS OWN environment, so anything that relies on `LD_PRELOAD` set in the environment before the host
+  gamescope starts is lost for gamescope and its children. A preload passed as a `flatpak run --env=` argument is not affected. Checked 2026-12-20: no
+  recipe, desktop file or snippet in this repository starts the host gamescope with `LD_PRELOAD` in its environment (`ujust gaming-setup`'s launcher runs
+  `flatpak run --command=gamescope` with `--env=LD_PRELOAD`, i.e. the Flatpak one).
 - **Initramfs and identity** (`19`, `21`): dracut runs with `--add ostree`, the plymouth watermark must be in the initramfs; `IMAGE_ID`,
   `IMAGE_VERSION` and `PRETTY_NAME` (`octarineOS (<version>)`, shown in the boot menu) are written AFTER dracut (dracut copies os-release into
   the initramfs). The version is `<YYYYMMDD>-<short sha>`, channel-neutral, also the OCI version label.
