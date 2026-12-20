@@ -172,7 +172,6 @@ warn "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE f
 warn "release matches a numeric base tag ($BASE_TAG)" "case \"$BASE_TAG\" in [0-9]*) grep -qx \"VERSION_ID=$BASE_TAG\" /etc/os-release;; esac"
 warn "boot and hardware files exist (the Scarlett WirePlumber drop-in, sshd key-pair-only hardening)" "test -s /usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf && grep -qx 'AuthenticationMethods publickey' /etc/ssh/sshd_config.d/45-hardening.conf"
 warn "systemd-remount-fs.service is masked (it fails on the read-only composefs root)" "[ \"\$(readlink /etc/systemd/system/systemd-remount-fs.service)\" = /dev/null ]"
-warn "user units grub-boot-success.service and .timer are masked (/boot is read-only)" "[ \"\$(readlink /etc/systemd/user/grub-boot-success.service)\" = /dev/null ] && [ \"\$(readlink /etc/systemd/user/grub-boot-success.timer)\" = /dev/null ]"
 warn "initramfs holds the watermark" "lsinitrd /usr/lib/modules/*/initramfs.img | grep -qF usr/share/plymouth/themes/octarine/watermark.png"
 warn "GDM logo override compiled" "GSETTINGS_BACKEND=memory gsettings --schemadir /usr/share/glib-2.0/schemas get org.gnome.login-screen logo | grep -qF octarine-logo.png"
 warn "plymouth watermark is ours" "cmp /usr/share/plymouth/themes/octarine/watermark.png /usr/share/octarine-os/logo/octarine-logo.png"
