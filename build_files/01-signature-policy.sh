@@ -13,12 +13,12 @@ set -eoux pipefail
 if [[ -n "${IMAGE_ORG:-}" && -n "${IMAGE_NAME:-}" && -f /ctx/cosign.pub ]]; then
 	org="${IMAGE_ORG,,}"
 	name="${IMAGE_NAME,,}"
-	refs="ghcr.io/${org}/${name}"
+	ref="ghcr.io/${org}/${name}"
 	key="/etc/pki/containers/${org}-${name}.pub"
 	install -Dm644 /ctx/cosign.pub "${key}"
 	printf 'docker:\n  ghcr.io/%s:\n    use-sigstore-attachments: true\n' "${org}" \
 		>"/etc/containers/registries.d/${org}-${name}.yaml"
-	python3 - "${key}" ${refs} <<'PY'
+	python3 - "${key}" "${ref}" <<'PY'
 import json
 import sys
 
@@ -27,8 +27,7 @@ path = "/etc/containers/policy.json"
 policy = json.load(open(path))
 scopes = policy["transports"]["docker"]
 catch_all = scopes.pop("", None)
-for ref in refs:
-    scopes[ref] = [{"type": "sigstoreSigned", "keyPath": key, "signedIdentity": {"type": "matchRepository"}}]
+scopes[ref] = [{"type": "sigstoreSigned", "keyPath": key, "signedIdentity": {"type": "matchRepository"}}]
 if catch_all is not None:
     scopes[""] = catch_all
 with open(path, "w") as f:
