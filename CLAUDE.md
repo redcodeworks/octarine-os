@@ -218,12 +218,11 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   (`Restart=on-failure`, `RestartSec=60`); `NetworkManager-wait-online` is enabled. `ujust toggle-updates` and `ujust update` use one table of
   sources (`lib/update-services.sh`: image, flatpak, distrobox, brew update, brew upgrade).
 - No `u2f_keys`, private keys or `.env` in `system_files/` (the build guard and gitleaks reject them). `just` takes positional arguments only.
-- Kernel arguments: the image ships `usr/lib/bootc/kargs.d/20-octarine-os.toml` with `iommu=pt` and `amdgpu.ppfeaturemask=0xfff7ffff` (the owner's
-  machine; this image has ONE user, so personal system-level settings go straight into the image and home-level config stays in dot-files). `bootc`
-  applies them when a deployment that carries the file is staged and booted. The `hardware-setup` steps `amd-kargs` and `iommu` and `lib/kargs.sh` stay
-  as recipes; arguments applied with `rpm-ostree kargs` are PENDING until the reboot, and a `bootc upgrade` before that reboot replaces them
-  (staged from the booted deployment): reboot between applying one and the next image update (`kargs.sh` warns in the recipes). An argument set by
-  hand that the image now also ships should be removed with `rpm-ostree kargs --delete` to avoid a duplicate.
+- Kernel arguments: the image ships NONE (Kevin, 2026-12-20; do not add any unasked). A deployment keeps one merged argument list, `kargs.d` only applies
+  when a deployment is staged, and `rpm-ostree kargs --delete` drops a value whatever its source, so an image-shipped copy did not survive. The owner sets
+  them on the machine with `rpm-ostree kargs`. The `hardware-setup` steps `amd-kargs` and `iommu` and `lib/kargs.sh` stay as the way to set them;
+  arguments applied with `rpm-ostree kargs` are PENDING until the reboot, and a `bootc upgrade` before that reboot replaces them (staged from the booted
+  deployment): reboot between applying one and the next image update (`kargs.sh` warns in the recipes).
 - Commits: explicit paths, the message says why, no Co-Authored-By trailer. Never push `main`, never touch `cosign.key`. `AGENTS.md` is a
   notice for outside agents and does not apply to the owner's sessions.
 - Scope: work only inside this repo; anything outside (another repo, a live machine, `rpm-ostree`, `sudo`) is a `Needs from hub:` request.
@@ -311,7 +310,7 @@ and `main` are applied by the hub (checks listed under "Branching and CI").
 - `usr/share/wireplumber/wireplumber.conf.d/51-scarlett-buffer.conf`: 2048-frame ALSA periods and 512 headroom for the Focusrite Scarlett (pro-audio profile;
   256 crackled when the CPU was briefly busy). `etc/ssh/sshd_config.d/45-hardening.conf` now also allows key pairs only (`PasswordAuthentication no`,
   `KbdInteractiveAuthentication no`, `PubkeyAuthentication yes`, `AuthenticationMethods publickey`); sshd stays off. Test: `tests/image/boot-hardware.sh`
-  (TOML parse, bracket balance, `sshd -t` and `sshd -T` against a throwaway host key).
+  (WirePlumber bracket balance, `sshd -t` and `sshd -T` against a throwaway host key).
 - Desktop defaults (same date): `90-octarine-os` sets `idle-delay=uint32 2700`, `lock-delay=uint32 0` and `lock-enabled=true` (blank and lock after 45
   minutes); the motd script exits silently for root. Test: `tests/image/desktop-defaults.sh` (`dconf compile` into a temp file, the motd with a stub `id`).
 - `systemd-remount-fs.service` is masked (`etc/systemd/system/systemd-remount-fs.service` is a symlink to `/dev/null`; the repo carries it as a git symlink and
