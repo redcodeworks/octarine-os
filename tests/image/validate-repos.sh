@@ -46,7 +46,7 @@ run() {
 repo "$d1/negativo17.repo" fedora-multimedia 0
 repo "$d2/fedora.repo" fedora 1
 run STUB_ENABLED="$BASE"
-check "the repositories of the base (dnf5 list and files) pass" bash -c "[ $rc = 0 ] && grep -q 'all expected' '$root/run' && grep -q '^::endgroup::' '$root/run'"
+check "the repositories of the base (dnf5 list and files) pass" bash -c "[ $rc = 0 ] && grep -q 'none unexpected' '$root/run' && grep -q '^::endgroup::' '$root/run'"
 
 run STUB_ENABLED="$BASE rpmfusion-free"
 check "an unexpected id from dnf5 fails the build (exit 1) and names it" bash -c "[ $rc = 1 ] && grep -q 'ENABLED, NOT EXPECTED: rpmfusion-free' '$root/run' && grep -q '::error::.*rpmfusion-free' '$root/run'"
@@ -59,6 +59,15 @@ rm "$d1/_copr_x.repo"
 repo "$d3/99-config_manager.repo" vscode 1
 run STUB_ENABLED="$BASE"
 check "an enabled override in the override directory fails (exit 1)" bash -c "[ $rc = 1 ] && grep -q 'NOT EXPECTED: vscode' '$root/run'"
+rm "$d3/99-config_manager.repo"
+run STUB_ENABLED="$BASE fedora-updates-testing copr:copr.fedorainfracloud.org:ublue-os:packages"
+check "an unlisted Fedora or Universal Blue repository only warns (exit 0, named in a warning)" bash -c "[ $rc = 0 ] && grep -q '::warning.*fedora-updates-testing' '$root/run' && grep -q '::warning.*ublue-os:packages' '$root/run'"
+
+run STUB_ENABLED="$BASE fedora-updates-testing rpmfusion-free"
+check "a vendor repository next to a warning-only one still fails (exit 1)" bash -c "[ $rc = 1 ] && grep -q 'NOT EXPECTED: rpmfusion-free' '$root/run'"
+
+run STUB_ENABLED="$BASE copr:copr.fedorainfracloud.org:someone-else:thing"
+check "a COPR of another owner is fatal" bash -c "[ $rc = 1 ]"
 echo
 echo "$pass passed, $failn failed"
 [ "$failn" = 0 ]
