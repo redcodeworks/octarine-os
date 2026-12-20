@@ -29,7 +29,7 @@ history, CI or branching internals. American English. No test reads the README.
   `bootc container lint --fatal-warnings`. ARGs sit before the first FROM.
 - `build_files/`: `build.sh` (orchestrator, Bluefin's shape; every file derived from a Bluefin file has a header saying so) and its numbered
   steps `00` image info, `01` signature policy, `04` packages, `05` kernel-devel removal, `06` SELinux module, `07` branding, `10` binaries,
-  `17` services, `18` workarounds, `19` initramfs, `21` image identity, then `validate-repos.sh`, `final-cleanup.sh`, `20-tests.sh`.
+  `17` services, `18` workarounds, `19` initramfs, `21` image identity, then `validate-repos.sh`, `final-cleanup.sh`.
   Helpers: `install-packages.sh`, `install-binaries.sh`, `gen-schedulers.sh`.
 - `system_files/`: copied onto `/` (PAM, sysctl, firewalld, sudoers, dconf, Flatpak preinstall lists, niri configs, `ujust` recipes under
   `usr/share/ublue-os/just/`, helpers under `usr/share/octarine-os/`, units, the Cockpit Quadlet, the SELinux module source).
@@ -92,8 +92,8 @@ history, CI or branching internals. American English. No test reads the README.
 - **Initramfs and identity** (`19`, `21`): dracut runs with `--add ostree`, the plymouth watermark must be in the initramfs; `IMAGE_ID`,
   `IMAGE_VERSION` and `PRETTY_NAME` (`octarineOS (<version>)`, shown in the boot menu) are written AFTER dracut (dracut copies os-release into
   the initramfs). The version is `<YYYYMMDD>-<short sha>`, channel-neutral, also the OCI version label.
-- **Last**: `final-cleanup.sh` leaves nothing that `bootc container lint --fatal-warnings` objects to; `20-tests.sh` asserts the important
-  packages and units.
+- **Last**: `final-cleanup.sh` leaves nothing that `bootc container lint --fatal-warnings` objects to; there is no `20-tests.sh` any more (removed 2026-12-20: a fatal path outside the
+  smoke tiers; its protections are smoke warns).
 - Size guard: an image over 15 GiB fails. Disk: the `Check disk space` step runs the cleanup action only below 60 GiB free.
 
 ## Prebuilt binaries (octarine-bins)
@@ -177,14 +177,19 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty, suns
   `main`, schedule or publish. NOT workflow YAML text, README or doc prose, comments, exact messages, file lists, version or digest
   literals. When such an assertion fails, delete or loosen it. Interactive recipes get a thin smoke only. Keep tests fast (`RETRY_DELAY=0`,
   no sleeps).
-- **Smoke test tiers** (`60-smoke/default-smoke.sh`, run inside the built image; since 2026-12-20, after the daily build of 2026-12-15 failed
-  on an exact `ID=fedora` and an extension the base had dropped). `check "<desc>" "<one quoted command string>"` is FATAL, `warn` prints
-  `WARN`, a `::warning::` annotation and never fails. The `Smoke test image` step copies the FAIL and WARN lines into the job summary. Rule:
-  FATAL only when the image cannot boot or update, locks the user out (sudo, polkit and PAM fallbacks, the pam_u2f module) or breaks the
-  signature policy; plus the critical packages (gdm, gnome-shell, mutter, pipewire, systemd, flatpak, distrobox, pam-u2f, the four compilers),
-  sudoers, firewalld, `just --summary`, `rpm-ostreed-automatic.timer`, IMAGE_ID, kernel and initramfs. Cosmetics and base drift (os-release
-  ID and VERSION_ID, extensions, dconf defaults, fish and niri files, vendor strings, scheduler and polkit file details, recipe lists,
-  VM packages, optional packages) are `warn`. When in doubt: FATAL if it could lock the user out or stop an update, else warn.
+- **Smoke test tiers** (`60-smoke/default-smoke.sh`, run inside the built image; tightened 2026-12-20, Kevin: "most smoke tests warnings only").
+  `check "<desc>" "<one quoted command string>"` is FATAL, `warn` prints `WARN`, a `::warning::` annotation and never fails. The `Smoke test
+  image` step copies the FAIL and WARN lines into the job summary. FATAL means ONLY what stops boot, update, login or signature verification:
+  a kernel and its initramfs, IMAGE_ID, the signature policy parses and covers this image (a `sigstoreSigned` entry for the image reference,
+  its `keyPath` file present, `registries.d/<org>-<name>.yaml` with `use-sigstore-attachments: true`), the sudo and polkit PAM password
+  fallbacks and the sudo wheel rule, the pam_u2f module file, sudoers and its fragment, `firewall-offline-cmd --check-config`,
+  `rpm-ostreed-automatic.timer` exists, and the packages gdm, gnome-shell, mutter, systemd. EVERYTHING else is a `warn` or is not checked
+  (other packages, compilers, os-release family and VERSION_ID, extensions, dconf, fish and niri files, vendor strings, scheduler, polkit,
+  Cockpit and brew details, recipe lists, VM packages, the initramfs watermark, `just --summary`); missing and wrong-vendor packages are ONE
+  aggregated warn each. The compiler smoke test and the scx kernel check in `build.yml` also only warn. Fatal outside the script: `bootc
+  container lint --fatal-warnings`, the strict install transaction, the Secure Boot kernel check, `check_version_neutral.py`, the size
+  limit, `validate-repos.sh` for repos that are neither Fedora nor ublue, `21-image-identity.sh`. A new check starts as `warn`; make it
+  fatal only if a failure would leave a machine that cannot boot, update, log in or verify signatures.
   `tests/image/smoke-helpers.sh` sources the helper block between the `# --- helpers begin/end` markers.
 
 ## Rules
