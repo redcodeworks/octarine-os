@@ -1,0 +1,53 @@
+name: Promote to main
+
+# Manual only: opens or amends the ONE pull request from testing into main (run it after bumping pins and merging into testing). Nothing is merged and auto-merge is never enabled; the
+# owner reviews and merges the PR. `workflow_dispatch` is only offered in the Actions tab once this file is on the default branch (it gets there with its own first promotion); like
+# bump-pins.yml it can be started from any branch that has the file: `gh workflow run promote-to-main.yml --ref testing` (that header's wording, not verified for this file).
+#
+# Token: only the default GITHUB_TOKEN. A pull request written with it starts no workflow, so the required check `require-testing-branch` would never run; promote_pr.py verifies
+# the same condition as require-testing-branch.yml on the PR it wrote and posts a check run of that name (`checks: write`), like bump_checks.py does for the bump PRs. The other
+# required checks (`Build and push image`, `Sign and verify images`) belong to the testing tip, which is the PR's head commit. "Allow GitHub Actions to create and approve pull
+# requests" must be on in the repository settings. The script reads the state from GitHub through the API, so the checkout is only for the scripts (testing's, like bump-pins.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'Pull request title, 140 characters at most (default: derived from the commits)'
+        type: string
+        required: false
+      dry_run:
+        description: Print the title, body and action; write nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  promote:
+    name: Promote testing to main
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: ${{ inputs.title }}
+      DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+    steps:
+      - name: Check out testing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: testing
+          persist-credentials: false
+
+      - name: Set up the CI Python
+        uses: ./.github/actions/setup-ci-python
+
+      - name: Open or amend the promotion pull request
+        run: uv run --frozen --no-dev python -I .github/scripts/90-promote/promote_pr.py

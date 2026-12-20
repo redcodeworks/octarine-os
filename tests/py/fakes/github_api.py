@@ -25,12 +25,18 @@ def fixture(name, **fields):
     return {**json.loads((API / f"{name}.json").read_text()), **fields}
 
 
-def pull(number, ref):
-    """A pull request answer with the given number and head branch."""
+def pull(number, ref, base=None):
+    """A pull request answer with the given number and head branch (and base branch,
+    when given; the head repository is then o/r, the one of the `github` fixture).
+    """
     data = fixture(
         "pull", number=number, html_url=f"https://example.test/pull/{number}"
     )
     data["head"] = {**data["head"], "ref": ref}
+    # a base branch asks for a pull request inside the repository o/r
+    if base:
+        data["base"] = {**data["base"], "ref": base}
+        data["head"]["repo"] = {**(data["head"].get("repo") or {}), "full_name": "o/r"}
     return data
 
 
@@ -52,6 +58,8 @@ class FakeGitHub:
         self.comments = []  # (path, text) of every comment posted
         self.labels = []  # names of the labels created
         self.updates = []  # (path, body) of every PATCH of an issue
+        self.amended = []  # (number, body) of every PATCH of a pull request's title/body
+        self.check_runs = []  # bodies of the check runs posted
         self.drop = 0  # close this many next connections without answering
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         self.url = f"http://127.0.0.1:{self.server.server_port}"
@@ -97,13 +105,25 @@ class FakeGitHub:
         if method == "POST" and path.endswith("/pulls"):
             number = len(self.prs) + len(self.created) + 100
             self.created.append((body["head"], body["title"]))
-            self.prs.append(pull(number, body["head"]))
+            self.prs.append(pull(number, body["head"], body.get("base")))
             return 201, self.prs[-1]
+
+        # post a check run
+        if method == "POST" and path.endswith("/check-runs"):
+            self.check_runs.append(body)
+            return 201, {"id": 900 + len(self.check_runs), **body}
 
         # comment on an issue or a pull request
         if method == "POST" and path.endswith("/comments"):
             self.comments.append((path, body["body"]))
             return 201, fixture("comment")
+        # amend a pull request (a title or body, no state change)
+        if method == "PATCH" and (m := re.search(r"/pulls/(\d+)$", path)):
+            if "state" not in body:
+                self.amended.append((int(m.group(1)), body))
+                found = next(p for p in self.prs if p["number"] == int(m.group(1)))
+                found.update({k: v for k, v in body.items() if k in ("title", "body")})
+                return 200, found
         # close a pull request
         if method == "PATCH" and (m := re.search(r"/pulls/(\d+)$", path)):
             self.closed.append(int(m.group(1)))

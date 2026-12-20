@@ -63,6 +63,8 @@ def repo(tmp_path):
         ({"docs/n.md": "b"}, ()),
         ({"tests/t.sh": "b"}, ()),  # tests are no input of any image
         ({".github/workflows/test.yml": "b"}, ()),  # pipeline-only
+        ({".github/workflows/promote-to-main.yml": "b"}, ()),  # the promotion workflow
+        ({".github/scripts/90-promote/promote_pr.py": "b"}, ()),  # and its script
         ({"system_files/x": "b"}, (0,)),  # the default image
     ],
 )
