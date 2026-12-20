@@ -49,13 +49,15 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: read
+      packages: read
     outputs:
       build: ${{ steps.final.outputs.build }}
       promote: ${{ steps.final.outputs.promote }}
       source_tag: ${{ steps.promote.outputs.source_tag || steps.reuse.outputs.source_tag }}
       source_digest: ${{ steps.promote.outputs.source_digest || steps.reuse.outputs.source_digest }}
       image: ${{ steps.names.outputs.image }}
-      brew_pin_changed: ${{ steps.brewpin.outputs.changed }}
+      brew_pin: ${{ steps.upstream.outputs.brew_pin }}
+      bins_pin: ${{ steps.upstream.outputs.bins_pin }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -78,20 +80,33 @@ jobs:
           echo "build=${build}" >> "${GITHUB_OUTPUT}"
           echo "Build image: ${build}"
 
-      # The brew image pin is verified with cosign (in the build job) whenever it changed in this push, and on every
-      # run without a usable before-commit (schedule, dispatch, new branch), so a hand-edited digest cannot ship unverified
-      - name: Did the brew image pin change?
-        id: brewpin
-        env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
+      # The Homebrew files image and the octarine-bins image FLOAT at `latest` (Kevin, 2026-12-20): nothing in the repository pins them. Like the base image,
+      # each is resolved to a digest ONCE per run, here, and its cosign signature is verified with the pinned key (fail closed: a failure here fails the plan and
+      # nothing is built); the build job builds FROM these digests and records them in image labels. The scheduled skip and the reuse step below compare them
+      # with the labels of the published image, because a moved upstream image changes nothing in the repository.
+      - name: Set up cosign (upstream images)
+        if: steps.plan.outputs.build == 'true'
+        uses: ./.github/actions/setup-tool
+        with:
+          tool: cosign
+
+      - name: Login to GitHub Container Registry (to read the upstream images)
+        if: steps.plan.outputs.build == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve and verify the Homebrew files and octarine-bins images
+        id: upstream
+        if: steps.plan.outputs.build == 'true'
         run: |
-          changed=true
-          if [[ -n "${BEFORE}" && ! "${BEFORE}" =~ ^0+$ ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            if ! git diff "${BEFORE}" "${AFTER}" -- Containerfile | grep -qE '^[+-]ARG BREW_(TAG|DIGEST)='; then changed=false; fi
-          fi
-          echo "changed=${changed}" >> "${GITHUB_OUTPUT}"
-          echo "Brew pin changed: ${changed}"
+          uv run --frozen --no-dev python -I .github/scripts/10-plan/upstream_pin.py --image ghcr.io/ublue-os/brew --tag latest \
+            --key keys/ublue-os-brew-cosign.pub --var BREW_PIN --what "Homebrew files image" --publisher "Universal Blue" \
+            --key-url https://github.com/ublue-os/brew/blob/main/cosign.pub
+          uv run --frozen --no-dev python -I .github/scripts/10-plan/upstream_pin.py --image ghcr.io/redcodeworks/octarine-bins --tag latest \
+            --key keys/octarine-bins.pub --var BINS_PIN --what "octarine-bins image" --publisher "the octarine-bins repository"
 
       - name: Image name
         id: names
@@ -103,17 +118,13 @@ jobs:
 
       # Scheduled refresh: skip the build when nothing changed since the published `latest` (decision rules and
       # failure modes in .github/scripts/10-plan/plan_skip.py; any lookup that fails means build, never skip)
-      - name: Set up cosign (scheduled skip check)
-        if: github.event_name == 'schedule'
-        uses: ./.github/actions/setup-tool
-        with:
-          tool: cosign
-
       - name: Scheduled run, skip when nothing changed
         id: sched
         if: github.event_name == 'schedule'
         env:
           IMAGE: ${{ steps.names.outputs.image }}
+          BREW_PIN: ${{ steps.upstream.outputs.brew_pin }}
+          BINS_PIN: ${{ steps.upstream.outputs.bins_pin }}
         run: |
           set +e
           label() { jq -r --arg k "$1" '.config.Labels[$k] // empty' <<<"${cfg}"; }
@@ -121,6 +132,8 @@ jobs:
           [[ "${base_now}" == sha256:???*  && "${base_now}" != "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" ]] || base_now=""
           cfg=$(skopeo inspect --config "docker://${IMAGE}:latest" 2>/dev/null)
           latest_base=$(label io.github.redcodeworks.octarine-os.base-index-digest)
+          latest_brew=$(label org.octarineos.upstream-brew)
+          latest_bins=$(label org.octarineos.upstream-bins)
           latest_missing=$(label org.octarineos.optional-packages-missing)
           revision=$(label org.opencontainers.image.revision)
           created=$(label org.opencontainers.image.created)
@@ -136,6 +149,7 @@ jobs:
             signed=true
           fi
           decision=$(EVENT="${GITHUB_EVENT_NAME}" REF="${GITHUB_REF}" BASE_NOW="${base_now}" LATEST_BASE="${latest_base}" \
+            BREW_NOW="${BREW_PIN}" LATEST_BREW="${latest_brew}" BINS_NOW="${BINS_PIN}" LATEST_BINS="${latest_bins}" \
             REPO_SAME="${repo_same}" LATEST_CREATED="${created}" MAX_AGE_DAYS="${SCHEDULED_REBUILD_MAX_AGE_DAYS}" SIGNED="${signed}" \
             LATEST_MISSING="${latest_missing}" uv run --frozen --no-dev python -I .github/scripts/10-plan/plan_skip.py)
           echo "${decision}"
@@ -163,17 +177,13 @@ jobs:
         if: steps.plan.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/testing'
         env:
           IMAGE: ${{ steps.names.outputs.image }}
+          BREW_NOW: ${{ steps.upstream.outputs.brew_pin }}
+          BINS_NOW: ${{ steps.upstream.outputs.bins_pin }}
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           AFTER: ${{ github.sha }}
         run: |
           uv run --frozen --no-dev python -I .github/scripts/10-plan/plan_vanilla_reuse.py "${EVENT}" "${REF}" "${AFTER}" | tee -a "${GITHUB_OUTPUT}"
-
-      - name: Set up cosign
-        if: steps.promote.outputs.promote == 'true' || steps.reuse.outputs.reuse == 'true'
-        uses: ./.github/actions/setup-tool
-        with:
-          tool: cosign
 
       # The signature belongs to the digest and exists from the testing publish; without a valid one the
       # normal build and sign runs instead
@@ -294,6 +304,13 @@ jobs:
         with:
           tool: just
 
+      # cosign is needed in THIS job (a tool installed in the plan job does not carry over): base_pin.py verifies the base image, and `just rechunk`
+      # verifies the chunkah image (chunkah_ref.py)
+      - name: Set up cosign
+        uses: ./.github/actions/setup-tool
+        with:
+          tool: cosign
+
       - name: Image Name
         id: image-name
         run: |
@@ -316,35 +333,21 @@ jobs:
           echo "IMAGE_NAME=${IMAGE_NAME,,}" >> ${GITHUB_ENV}
           echo "image=${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}" >> "${GITHUB_OUTPUT}"
 
-      # The Homebrew files image is pinned by digest in the Containerfile (ARG BREW_DIGEST), verified with cosign when
-      # the pin is bumped (`just brew-bump`) and again in CI when the pin changed (verify-brew-pin step). Here:
-      # the pinned reference goes into the log as the record of what the build used.
-      - name: Check the brew image pin
+      # The Homebrew files image and the octarine-bins image float at `latest`: the plan job resolved each to a digest ONCE for this run and verified its
+      # cosign signature (fail closed). The build is FROM those digests (`just build` passes BREW_PIN and BINS_PIN and records them in labels), so one run
+      # uses one digest of each. The digests go into the log as the record of what the build used.
+      - name: Use the upstream digests the plan resolved
+        env:
+          BREW_PIN: ${{ needs.plan.outputs.brew_pin }}
+          BINS_PIN: ${{ needs.plan.outputs.bins_pin }}
         run: |
-          tag=$(sed -n 's/^ARG BREW_TAG=//p' Containerfile)
-          digest=$(sed -n 's/^ARG BREW_DIGEST=//p' Containerfile)
-          echo "Brew image pinned: ghcr.io/ublue-os/brew:${tag}@${digest}"
-          echo "BREW_PIN=ghcr.io/ublue-os/brew@${digest}" >> "${GITHUB_ENV}"
-
-      - name: Set up cosign (brew pin check)
-        if: needs.plan.outputs.brew_pin_changed == 'true'
-        uses: ./.github/actions/setup-tool
-        with:
-          tool: cosign
-
-      - name: Verify the brew image signature (the pin changed)
-        if: needs.plan.outputs.brew_pin_changed == 'true'
-        run: |
-          uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key keys/ublue-os-brew-cosign.pub "${BREW_PIN}" > /dev/null
-          echo "Signature of ${BREW_PIN} is valid"
-
-      # The prebuilt binaries image (octarine-bins, built and signed by the octarine-bins repository with its own key) is pinned by digest in the Containerfile
-      # (ARG BINS_DIGEST, changed only by a bump PR). Every build verifies the PINNED digest with keys/octarine-bins.pub, logs the reference and sets the
-      # image label to it (`just build` reads the pin itself): a hand-edited digest cannot ship unverified. No `latest` is read here.
-      - name: Set up cosign (binaries image)
-        uses: ./.github/actions/setup-tool
-        with:
-          tool: cosign
+          for v in BREW_PIN BINS_PIN; do
+            [[ "${!v}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::${v} from the plan job is missing or malformed ('${!v}')"; exit 1; }
+          done
+          echo "Brew image: ghcr.io/ublue-os/brew:latest resolved to ${BREW_PIN} (signature verified in the plan job)"
+          echo "Binaries image: ghcr.io/redcodeworks/octarine-bins:latest resolved to ${BINS_PIN} (signature verified in the plan job)"
+          echo "BREW_PIN=${BREW_PIN}" >> "${GITHUB_ENV}"
+          echo "BINS_PIN=${BINS_PIN}" >> "${GITHUB_ENV}"
 
       - name: Login to GitHub Container Registry (to pull the binaries image)
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -352,15 +355,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Verify the pinned binaries image
-        run: |
-          tag=$(sed -n 's/^ARG BINS_TAG=//p' Containerfile)
-          digest=$(sed -n 's/^ARG BINS_DIGEST=//p' Containerfile)
-          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::BINS_DIGEST in the Containerfile is missing or malformed"; exit 1; }
-          ref="ghcr.io/redcodeworks/octarine-bins@${digest}"
-          uv run --frozen --no-dev python -I .github/scripts/20-registry/retry.py cosign verify --key keys/octarine-bins.pub "${ref}" > /dev/null || { echo "::error::the signature of ${ref} does not verify with keys/octarine-bins.pub"; exit 1; }
-          echo "Binaries image pinned: ghcr.io/redcodeworks/octarine-bins:${tag}@${digest} (signature valid)"
 
       # Fail early and clearly if the base image (BASE_IMAGE:FEDORA_VERSION, see the env block) cannot be pulled
       - name: Check the base image can be pulled

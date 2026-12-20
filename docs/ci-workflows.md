@@ -3,8 +3,9 @@
 Everything that builds, tests, signs and publishes the images runs from here.
 
 - `workflows/` has the GitHub Actions workflows. `test.yml` runs the fast sanity check and the behavior tests (four parallel groups, one job each) and the workflow security audit (`zizmor`, also weekly) on every branch; `build.yml` builds the default
-  image on `testing` and `main` and every day; the prebuilt programs (scx, extest, Ghostty) are built by the separate octarine-bins repository, and this image installs the octarine-bins image it pins by digest (the weekly bump proposes a new digest); `publish-latest.yml` moves the
-  `latest` tag; `bump-pins.yml` opens one independent pull request per pinned version that moved (one commit each, cut from `testing`, so any subset can be merged in any order and a pin you do not want is just closed; a newer bump of the same pin replaces its older pull request; rerun by hand with `gh workflow run bump-pins.yml --ref testing`, add `-f dry_run=true` to only print what it would open); the rest are maintenance (old daily image cleanup, a rollback).
+  image on `testing` and `main` and every day; the prebuilt programs (scx, extest, Ghostty) are built by the separate octarine-bins repository, and this image installs the octarine-bins image at its floating `latest` tag (each run resolves it to a digest and verifies its signature first); `publish-latest.yml` moves the
+  `latest` tag; `bump-pins.yml` opens one independent pull request per pinned version that moved (only chunkah is pinned now; one commit each, cut from `testing`, so any subset can be merged in any order and a pin you do not want is just closed; a newer bump of the same pin replaces its older pull request; rerun by hand with `gh workflow run bump-pins.yml --ref testing`, add `-f dry_run=true` to only print what it would open); the rest are maintenance (old daily image cleanup, a rollback).
+- `promote-to-main.yml` is run by hand after bumping pins: it opens (or, when one is already open, updates) the single pull request from `testing` into `main`, listing the commits and the state of the checks `main` requires. It never merges anything; you review and merge. Start it from the Actions tab (once the file is on `main`) or with `gh workflow run promote-to-main.yml --ref testing`; add `-f dry_run=true` to only print what it would write, or `-f title="..."` to choose the title (140 characters at most).
 - `scripts/` has the shell and Python helpers the workflows call (planning which builds are needed, registry and signature
   checks, smoke tests, pin bumps). `actions/` has two small shared steps (tool install, and signing of the variant images).
 - `dependabot.yml` configures dependency updates; `zizmor.yml` holds the ignores of the workflow audit (the `zizmor` job of `test.yml`).
@@ -25,13 +26,14 @@ images accumulate (public registry storage is free); delete old package versions
 
 ## What the build depends on, and how each part is held
 
-The rule: anything that comes from another repository is pinned by digest and moves only through a bump pull request (the weekly pin bump, approved by the owner); the base image and the Fedora packages float.
+The rule: the base image, the Homebrew files image, the octarine-bins image and the Fedora packages float (each run resolves the three images to a digest once and verifies its signature, and fails closed); other tools from another repository are pinned by digest and move only through a bump pull request (the weekly pin bump, approved by the owner).
 
 | Dependency | Treatment |
 |---|---|
 | Base image `silverblue-main` | floats at the tag; resolved to a digest and signature-checked on every build |
 | Fedora packages, negativo17 multimedia packages | float (installed from the live repositories); a COPR or vendor repository would be pinned and optional only (none today) |
-| `octarine-bins` (prebuilt scx, extest, Ghostty; the owner's octarine-bins repository) | pinned by digest in the `Containerfile`, verified on every build with its own key, moved by the weekly bump pull request |
-| Homebrew files image, chunkah | pinned, moved by the weekly bump pull request |
+| `octarine-bins` (prebuilt scx, extest, Ghostty; the owner's octarine-bins repository) | floats at `latest`; resolved to a digest and verified with its own key at the start of every run |
+| Homebrew files image | floats at `latest`; resolved to a digest and signature-checked at the start of every run |
+| chunkah | pinned by digest, moved by the weekly bump pull request |
 | GitHub Actions | pinned by commit, moved by Dependabot pull requests |
 | CI tool versions, the runner label, the vendored public keys | changed by hand |

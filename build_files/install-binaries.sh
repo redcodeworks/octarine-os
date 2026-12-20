@@ -2,7 +2,7 @@
 # Installs the prebuilt binaries into the image tree. Run by build.sh; the Containerfile bind-mounts the published
 # octarine-bins image (built and signed by the octarine-bins repository, pinned by digest in the Containerfile) at /binaries (BINARIES_ROOT
 # overrides the source, DESTDIR the target; both only for the tests). The layout below is a contract with octarine-bins (its CLAUDE.md, "The image
-# layout"): a change goes reader first, so this installer accepts the new layout before octarine-bins writes it. tests/image/install-binaries.sh feeds it a fixture.
+# layout") for the components this installer knows. tests/image/install-binaries.sh feeds it a fixture.
 #   scx     bin/scx_*, schedulers.tsv (name, path, minimum kernel, description; tab separated, no header),
 #           LICENSES/, SOURCE, BUILDINFO  ->  /usr/bin, /usr/share/octarine-os/schedulers.tsv
 #   extest  lib/libextest.so (32-bit), lib64/libextest.so (64-bit), LICENSES/, SOURCE, BUILDINFO  ->  /usr/lib/extest
@@ -11,10 +11,16 @@
 # The license texts, source and build records go to /usr/share/licenses/octarine-binaries/<component>/ (the GPL-2.0 and MIT
 # texts must ship with the binaries). Nothing is enabled or started.
 #
-# Which components are present is told by /binaries/COMPONENTS (the component names, one per line). Every component is required: the `required` list below
-# must match the components octarine-bins builds, and a component that is missing, unknown or cannot be installed fails the build.
+# Which components are present is told by /binaries/COMPONENTS (the component names, one per line). The image FLOATS on the octarine-bins `latest` tag, so
+# octarine-bins may publish a component this installer has no reader for yet. The rule (2026-12-20):
+#   - a KNOWN component (this script has an install_<name> function) is installed and checked strictly; the `required` list below (BINARIES_REQUIRED
+#     overrides it) must all be present, and a missing or broken known component fails the build;
+#   - an UNKNOWN component (no install_<name> function) is NOT installed and does NOT fail the build: it is logged, a ::warning:: annotation names it, its
+#     name goes to /usr/share/octarine-os/binaries-skipped (one per line; the file is absent when nothing was skipped) and the smoke test warns. Nothing of
+#     it is copied into the image and its ELF files are not part of the ldd check. A new component is therefore published first and gets its reader here later.
+#   - a component NAME is validated before use (letters, digits, dash, underscore); anything else fails the build, it comes from an external image.
 # Only the default image installs binaries (the dx and gx layers have none since 2026-11-18; BINARIES_REQUIRED="" still means an EMPTY list, valid for an empty
-# COMPONENTS). A component the binaries image gets later is unknown here until this reader learns it (reader first). A top-level `packages/` directory in the binaries
+# COMPONENTS). A top-level `packages/` directory in the binaries
 # image (the package lists it carried until 2026-11-18) is not a component and is still allowed.
 #
 # Runtime libraries: build dependencies never travel (the binaries image is FROM scratch), so after installing, every ELF file must
@@ -120,19 +126,30 @@ if [[ -n "${required}" ]]; then
 else
 	test -f "${root}/COMPONENTS" || err "${root}/COMPONENTS is missing (not an assembled binaries image)"
 fi
-while read -r name; do
-	[[ " ${required} " == *" ${name} "* ]] || err "the binaries image holds the component '${name}', which this installer does not know"
+skipped=()
+while read -r name || [[ -n "${name}" ]]; do
+	[[ -n "${name}" ]] || continue
+	[[ "${name}" =~ ^[A-Za-z0-9_-]+$ ]] || err "COMPONENTS holds an invalid component name (letters, digits, dash and underscore only)"
 	test -d "${root}/${name}" || err "COMPONENTS lists ${name} but ${root}/${name} is missing"
-	want+=("${name}")
+	if declare -F "install_${name}" >/dev/null; then
+		want+=("${name}")
+	else
+		skipped+=("${name}")
+		warn "octarine-bins ships component ${name} that this image does not install yet (no reader in install-binaries.sh): skipped"
+	fi
 done <"${root}/COMPONENTS"
 for d in "${root}"/*/; do
 	# LICENSES/ is the union of the component license directories that assemble.sh adds at the top level (SOURCE and BUILDINFO are files); packages/ is the package lists
-	[[ "$(basename "${d}")" == LICENSES || "$(basename "${d}")" == packages || " ${want[*]:-} " == *" $(basename "${d}") "* ]] || err "${d} is in the binaries image but not in COMPONENTS"
+	[[ "$(basename "${d}")" == LICENSES || "$(basename "${d}")" == packages || " ${want[*]:-} ${skipped[*]:-} " == *" $(basename "${d}") "* ]] || err "${d} is in the binaries image but not in COMPONENTS"
 done
-for c in ${required}; do [[ " ${want[*]} " == *" ${c} "* ]] || err "the required component ${c} is not in the binaries image"; done
+for c in ${required}; do [[ " ${want[*]:-} " == *" ${c} "* ]] || err "the required component ${c} is not in the binaries image"; done
+if [[ ${#skipped[@]} -gt 0 ]]; then
+	install -d "${dest}/usr/share/octarine-os"
+	printf '%s\n' "${skipped[@]}" >"${dest}/usr/share/octarine-os/binaries-skipped"
+fi
 
 # ---- install
-for c in ${required}; do
+for c in ${want[@]+"${want[@]}"}; do
 	"install_${c}" || err "the component ${c} could not be installed (see above)"
 	d=${lic}/${c}
 	install -d "${d}"

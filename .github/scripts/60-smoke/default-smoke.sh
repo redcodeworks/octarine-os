@@ -106,6 +106,12 @@ for p in gstreamer1-plugins-bad gstreamer1-plugins-ugly fish gum niri noctalia b
 	libguestfs-xfs virt-v2v; do
 	if rpm -q $p >/dev/null 2>&1; then echo "INFO optional package $p installed"; else echo "INFO optional package $p NOT installed"; fi
 done
+# Gaming packages (optional list, host side; Steam itself is the Flatpak): a miss is cosmetic for boot and updates, so warn. The image's own GameMode config in /etc must win over the package's
+for p in gamescope mangohud gamemode; do
+	warn "gaming package $p is installed (optional list)" "rpm -q $p"
+done
+warn "gamemoded and gamemoderun are present" "command -v gamemoded && command -v gamemoderun"
+warn "the image's /etc/gamemode.ini ships next to the package's own (the /etc copy wins)" "test -s /etc/gamemode.ini"
 # GPaste (optional, shipped but not enabled): when installed, the extension directory, its UUID and the compiled schema must be there
 if rpm -q gnome-shell-extension-gpaste >/dev/null 2>&1; then
 	warn "GPaste extension directory and UUID" "grep -qF GPaste@gnome-shell-extensions.gnome.org /usr/share/gnome-shell/extensions/GPaste@gnome-shell-extensions.gnome.org/metadata.json"
@@ -119,6 +125,9 @@ warn "Just Perfection, ddterm and Freon are not shipped (packages and extension 
 echo "== optional packages missing (written by the octarine-bins installer through build.sh, empty is good)"
 cat /usr/share/octarine-os/optional-packages-missing 2>/dev/null || true
 warn "optional-packages-missing file exists" "test -f /usr/share/octarine-os/optional-packages-missing"
+echo "== binaries components skipped (octarine-bins ships them, this image has no reader yet; absent is good)"
+cat /usr/share/octarine-os/binaries-skipped 2>/dev/null || true
+warn "no octarine-bins component was skipped as unknown ($(tr '\n' ' ' </usr/share/octarine-os/binaries-skipped 2>/dev/null)): add its reader to install-binaries.sh" "! test -s /usr/share/octarine-os/binaries-skipped"
 warn "zsh login files source /etc/profile (brew.sh relies on it)" "grep -q /etc/profile /etc/zprofile"
 warn "skel zshrc" "test -s /etc/skel/.zshrc"
 check "sudo keeps a wheel rule" "grep -qE \"^%wheel[[:space:]]\" /etc/sudoers"

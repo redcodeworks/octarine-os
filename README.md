@@ -37,7 +37,7 @@ Added by this image:
 - PCP: performance metrics history
 - Tailscale and `usbip`: VPN and USB over the network
 - Podman extras: podman-compose, podman-tui, podman-docker, kind; rootless Podman socket
-- steam-devices, GSConnect, GameMode config, a Proton environment snippet
+- gamescope, MangoHud and GameMode on the host (Steam itself is the Flatpak), steam-devices, GSConnect, GameMode config, a Proton environment snippet
 - Solaar udev rules: Logitech receivers and devices work with the Solaar Flatpak
 - Prebuilt sched_ext schedulers (`ujust scheduler`) and the extest libraries for Steam Input on Wayland
 - Preinstalled Flatpak apps: GNOME apps, Firefox, Thunderbird, GNOME Boxes, Vorta, Flatseal, Bazaar

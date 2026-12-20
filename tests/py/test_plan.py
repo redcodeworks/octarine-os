@@ -11,6 +11,9 @@ import pytest
 from conftest import git, script
 
 IMAGE = "ghcr.io/redcodeworks/octarine-os"
+# the digests of the floating Homebrew files and octarine-bins images this run resolved, and the labels an image built on them carries
+BREW, BINS = "sha256:" + "b" * 64, "sha256:" + "c" * 64
+UPSTREAM = {"org.octarineos.upstream-brew": BREW, "org.octarineos.upstream-bins": BINS}
 
 
 def commit(repo, message, **files):
@@ -63,6 +66,8 @@ def repo(tmp_path):
         ({"docs/n.md": "b"}, ()),
         ({"tests/t.sh": "b"}, ()),  # tests are no input of any image
         ({".github/workflows/test.yml": "b"}, ()),  # pipeline-only
+        ({".github/workflows/promote-to-main.yml": "b"}, ()),  # the promotion workflow
+        ({".github/scripts/90-promote/promote_pr.py": "b"}, ()),  # and its script
         ({"system_files/x": "b"}, (0,)),  # the default image
     ],
 )
@@ -193,19 +198,43 @@ def reuse(repo, after, **extra):
         "refs/heads/testing",
         after,
         cwd=repo,
-        extra={"IMAGE": IMAGE, **extra},
+        extra={"IMAGE": IMAGE, "BREW_NOW": BREW, "BINS_NOW": BINS, **extra},
     )
 
 
 def test_a_docs_only_change_reuses_the_default_image_of_the_commit_behind(repo, reg):
     """A docs only change reuses the default image of the commit behind."""
     code = commit(repo, "code", files={"system_files/x": "b"})
-    reg.put(IMAGE, f"testing-{short(repo, code)}", "tested")
+    reg.put(IMAGE, f"testing-{short(repo, code)}", "tested", labels=UPSTREAM)
     tip = commit(repo, "docs", files={"README.md": "b"})
     out = outputs(reuse(repo, tip))
     assert (
         out["reuse"] == "true" and out["source_tag"] == f"testing-{short(repo, code)}"
     )
+
+
+@pytest.mark.parametrize(
+    "labels, extra",
+    [
+        ({**UPSTREAM, "org.octarineos.upstream-brew": "sha256:" + "d" * 64}, {}),
+        ({**UPSTREAM, "org.octarineos.upstream-bins": "sha256:" + "d" * 64}, {}),
+        ({}, {}),  # an image from before the labels
+        (UPSTREAM, {"BREW_NOW": "sha256:" + "d" * 64}),  # brew moved since
+        (UPSTREAM, {"BINS_NOW": "sha256:" + "d" * 64}),  # bins moved since
+        (UPSTREAM, {"BREW_NOW": ""}),  # this run resolved nothing: never reuse
+    ],
+)
+def test_a_moved_or_unknown_upstream_digest_builds_instead_of_reusing(
+    repo, reg, labels, extra
+):
+    """A floating image that moved (or an image without the labels) is no reason to
+    keep an older image: nothing in the repository shows the change.
+    """
+    code = commit(repo, "code", files={"system_files/x": "b"})
+    reg.put(IMAGE, f"testing-{short(repo, code)}", "tested", labels=labels)
+    tip = commit(repo, "docs", files={"README.md": "b"})
+    p = reuse(repo, tip, **extra)
+    assert p.returncode == 0 and outputs(p)["reuse"] == "false"
 
 
 def test_a_default_image_change_at_the_tip_builds(repo, reg):

@@ -10,6 +10,7 @@ rules:
       - action.yml
       - build.yml
       - bump-pins.yml
+      - promote-to-main.yml
       - prune-daily.yml
       - publish-latest.yml
       - rollback-latest.yml

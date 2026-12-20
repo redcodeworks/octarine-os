@@ -48,6 +48,14 @@ cockpit-kdump
 pcp
 python3-pcp
 
+# --- Gaming (host side only: Steam is the Flatpak that `ujust gaming-setup` installs, so no 32-bit packages here; Kevin, 2026-12-20) ---
+# gamemode is the daemon the Flatpak Steam and games reach over the session bus (the image's GameMode hooks run from it); gamescope and mangohud are the host tools.
+# Optional on purpose: a Fedora rename or one broken dependency must not make the whole image unbuildable; a miss is printed, written to optional-packages-missing and
+# warned by the smoke test. Names to verify in the first build on testing.
+gamescope
+mangohud
+gamemode
+
 # --- Containers ---
 podman-compose
 kind

@@ -1,28 +1,25 @@
 # Homebrew, as files only: Universal Blue's `ghcr.io/ublue-os/brew` is a FROM scratch image that holds
-# /system_files (a tarball of the prefix plus the first-boot, update and upgrade units). Pinned by DIGEST, with the
-# dated tag (YYYYMMDD, upstream rebuilds weekly) kept for humans. Bump both with `just brew-bump [tag]`, which resolves the
-# digest, verifies it with cosign against keys/ublue-os-brew-cosign.pub and writes both lines; CI checks the format
-# on every build and the signature whenever the pin changed. The pinned reference is logged by the build.
-ARG BREW_TAG=20261213
-ARG BREW_DIGEST=sha256:76e03a8e391b7a333fa9a857ba930e9b8d95c674418db3d09888ce972382db88
-ARG BREW_IMAGE=ghcr.io/ublue-os/brew:${BREW_TAG}@${BREW_DIGEST}
+# /system_files (a tarball of the prefix plus the first-boot, update and upgrade units). It FLOATS at `latest` (Kevin, 2026-12-20), like the
+# base image below: CI resolves the tag to a digest ONCE per run, verifies its cosign signature with keys/ublue-os-brew-cosign.pub and passes
+# the digest as BREW_PIN (upstream_pin.py); the build is FROM that digest and records it in a label. Empty for a local `just build`, which
+# then builds on the floating tag.
+ARG BREW_IMAGE=ghcr.io/ublue-os/brew:latest
+ARG BREW_PIN=""
 # Prebuilt binaries, as files only: ghcr.io/redcodeworks/octarine-bins is a FROM scratch image built and signed (with its OWN key,
 # keys/octarine-bins.pub) by the octarine-bins repository: the sched_ext schedulers scx_* (GPL-2.0), libextest.so for Steam Input on
-# Wayland (32-bit and 64-bit, MIT) and Ghostty. Pinned by DIGEST like the brew image above: it changes only through a bump PR
-# (the weekly bump-pins.yml or `just bins-bump [tag]`, which resolve the digest and verify it with cosign before writing it); CI
-# verifies the pinned digest on every build, logs it and records it in an image label. BINS_TAG (the image's `<date>-<sha>` version) is only for humans. build.sh installs the files under /usr
+# Wayland (32-bit and 64-bit, MIT) and Ghostty. It floats at `latest` like the brew image (that repository moves `latest` only when it
+# promotes a tested image); CI resolves, verifies with its own key and passes BINS_PIN the same way. build.sh installs the files under /usr
 # (the package lists of the images are text files in this repository, packages/<kind>, installed by build_files/install-packages.sh).
-ARG BINS_TAG=20261118-1516ef7
-ARG BINS_DIGEST=sha256:2013643ae88f20d86c4599f955f4f978025519124e6217e14acc367bff032994
-ARG BINS_IMAGE=ghcr.io/redcodeworks/octarine-bins:${BINS_TAG}@${BINS_DIGEST}
+ARG BINS_IMAGE=ghcr.io/redcodeworks/octarine-bins:latest
+ARG BINS_PIN=""
 # Base image selection (see the base image comment below); declared here, before the first FROM
 ARG BASE_IMAGE=ghcr.io/ublue-os/silverblue-main
 ARG FEDORA_VERSION=45
-# The digest of ${BASE_IMAGE}:${FEDORA_VERSION} that the workflow resolved ONCE and verified (.github/scripts/base-pin.sh); empty for a local
+# The digest of ${BASE_IMAGE}:${FEDORA_VERSION} that the workflow resolved ONCE and verified (.github/scripts/10-plan/base_pin.py); empty for a local
 # `just build`, which then builds on the floating tag as before.
 ARG BASE_PIN=""
-FROM ${BREW_IMAGE} AS brew
-FROM ${BINS_IMAGE} AS binaries
+FROM ${BREW_IMAGE}${BREW_PIN:+@}${BREW_PIN} AS brew
+FROM ${BINS_IMAGE}${BINS_PIN:+@}${BINS_PIN} AS binaries
 
 # Allow build scripts to be referenced without being copied into the final image
 FROM scratch AS ctx
