@@ -442,7 +442,8 @@ jobs:
       # A WARNING, never fatal (Kevin, 2026-12-20): the result goes to an annotation and the job summary, the step itself stays green.
       - name: Compiler smoke test
         run: |
-          set -uo pipefail
+          # the default shell is `bash -e`: without `set +e` a failing pipeline would end the step before the warning is written
+          set -uo pipefail +e
           log="${RUNNER_TEMP}/compiler-smoke.log"
           podman run --rm -v "${PWD}/.github/scripts/60-smoke/compiler-smoke.sh:/compiler-smoke.sh:ro" "${IMAGE_NAME}:${DEFAULT_TAG}" bash /compiler-smoke.sh 2>&1 | tee "${log}"
           if [[ "${PIPESTATUS[0]}" != 0 ]]; then
@@ -456,7 +457,8 @@ jobs:
       # breaks only `ujust scheduler`, not boot or updates.
       - name: Check the shipped schedulers against the image kernel
         run: |
-          set -uo pipefail
+          # the default shell is `bash -e`: without `set +e` a failing pipeline would end the step before the warning is written
+          set -uo pipefail +e
           log="${RUNNER_TEMP}/scx-kernel.log"
           podman run --rm -v "${PWD}/.github/scripts/60-smoke/scx-kernel-check.py:/scx-kernel-check.py:ro" "${IMAGE_NAME}:${DEFAULT_TAG}" \
             bash -c 'kver=$(ls /usr/lib/modules | head -n1); echo "kernel ${kver}"; python3 -I /scx-kernel-check.py --kernel-dir "/usr/lib/modules/${kver}"' 2>&1 | tee "${log}"
