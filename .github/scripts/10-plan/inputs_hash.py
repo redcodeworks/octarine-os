@@ -37,8 +37,9 @@ def is_pipeline_only(path: str) -> bool:
     rollback, the failure issue, the bump automation, the daily
     prune, the required-branch and test workflows, the audit and secret-scan config, the
     git hooks. (build.yml and the scripts it calls still count: they contain the build.) The prebuilt binaries
-    are no special case any more (2026-11-16): the digest pin of octarine-bins in the
-    Containerfile is an ordinary image input, so a bump rebuilds the image on testing.
+    and the Homebrew files image float since 2026-12-20: nothing in the repository
+    changes when they move, so the plan compares their resolved digests with the image
+    labels instead (plan_skip.py, plan_vanilla_reuse.py).
     """
     # the scripts and workflows of the pipeline itself
     if path in (

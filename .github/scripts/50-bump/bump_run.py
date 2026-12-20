@@ -2,7 +2,7 @@
 """The weekly bump check of ONE pin: decide (the decision scripts of its kind) and, when
 something is newer, write the pin into the working tree and make ONE commit for it (its
 message ends with the row of the pull request's table: pin | from | to | what changed
-upstream | days the new value has existed). Usage: bump_run.py chunkah|brew|bins
+upstream | days the new value has existed). Usage: bump_run.py chunkah
 
 bump_weekly.py runs every pin one after the other, each on its own branch cut from
 testing, and opens one independent pull request per pin. Exits non-zero when the pin's
@@ -11,16 +11,14 @@ pin); the working tree is restored then. Prints one line per pin (also into the 
 summary). Run from the repository root on a clean checkout, with GH_TOKEN set, a git
 identity, and skopeo, cosign and just for the kinds that use them.
 
-Kinds: the image digest pin of chunkah (bump_pin.py), the Homebrew files image (the
-`just brew-bump` recipe is the pin writer, so its cosign verification runs on every
-write) and the octarine-bins image (`just bins-bump` is the pin writer: it resolves
-octarine-bins:latest, verifies the digest with keys/octarine-bins.pub and writes it; the
-scx, extest, Ghostty and builder pins live in the octarine-bins repository).
+Kinds: the image digest pin of chunkah (bump_pin.py), the only one. The Homebrew files
+image and the octarine-bins image have no pin since 2026-12-20: they float and each run
+resolves and verifies them (10-plan/upstream_pin.py); the scx, extest, Ghostty and
+builder pins live in the octarine-bins repository.
 """
 
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -69,31 +67,13 @@ def image_age(ref: str) -> str:
         return days("")
 
 
-def containerfile_arg(name: str) -> str:
-    """Read the value of an ARG line of the Containerfile.
-
-    Receives the ARG name; returns its value, or an empty string when the line does
-    not exist.
-    """
-    m = re.search(rf"^ARG {name}=(.*)$", Path("Containerfile").read_text(), re.M)
-    return m[1] if m else ""
-
-
-def just(*args) -> bool:
-    """Run a just recipe with inherited output.
-
-    Receives the recipe name and arguments; returns True when it exited 0.
-    """
-    return ci.run(["just", *args]).returncode == 0
-
-
 class Pin:
     """One pin check: what is pinned now, what is proposed and how it ended."""
 
     def __init__(self, name):
         """Start a pin check with nothing to bump.
 
-        Receives the pin name (chunkah, brew or bins); `current`, `proposed` and
+        Receives the pin name (chunkah); `current`, `proposed` and
         `status` fill the commit table row and the summary line.
         """
         self.name = name
@@ -183,100 +163,15 @@ class Pin:
                 f"Bump the {self.name} pin to latest ({tag})", src, image_age(ref)
             )
 
-    def brew(self):
-        """Check the Homebrew files pin: find the newest dated tag and commit it when
-        newer.
-
-        Raises Fail when the tags cannot be listed or `just brew-bump` fails;
-        sets the status to "nothing to bump" when the pin is current.
-        """
-        self.current = containerfile_arg("BREW_TAG")
-
-        # list the dated tags of the brew image and take the newest
-        try:
-            tags = json.loads(
-                ci.run(
-                    ["skopeo", "list-tags", "docker://ghcr.io/ublue-os/brew"],
-                    capture=True,
-                ).stdout
-            )["Tags"]
-            # the newest tag is the last of the sorted eight-digit tags
-            latest = sorted(t for t in tags if re.fullmatch(r"\d{8}", t))[-1]
-        except ValueError, KeyError, TypeError, IndexError:
-            latest = ""
-
-        # a malformed newest tag means the listing failed
-        if not re.fullmatch(r"[0-9]{8}", latest):
-            self.fail("cannot list the tags of ghcr.io/ublue-os/brew")
-        # a pin that is the newest (or newer) needs nothing
-        if latest <= self.current:
-            self.status = f"nothing to bump: the pinned {self.current} is the newest (or newer than the newest) dated tag {latest}"
-            return
-        self.files = ["Containerfile"]
-        self.proposed = latest
-
-        # the recipe verifies the digest and signature, then rewrites the Containerfile
-        if not just("brew-bump", latest):
-            self.fail(
-                f"just brew-bump {latest} failed (digest or signature; nothing changed)"
-            )
-        self.commit_pin(
-            f"Bump the Homebrew files image to {latest}",
-            f"ghcr.io/ublue-os/brew:{latest}, cosign signature verified",
-            image_age(f"ghcr.io/ublue-os/brew:{latest}"),
-        )
-
-    def bins(self):
-        """Check the octarine-bins pin: compare the pinned digest with latest and commit
-        a bump.
-
-        Raises Fail when the pin is malformed, latest cannot be resolved or
-        `just bins-bump` fails; sets the status to "nothing to bump" when they
-        are equal.
-        """
-        self.files = ["Containerfile"]
-        cur, curtag = containerfile_arg("BINS_DIGEST"), containerfile_arg("BINS_TAG")
-
-        # the pinned digest must be well formed before comparing
-        if not re.fullmatch(r"sha256:[0-9a-f]{64}", cur):
-            self.fail("BINS_DIGEST in the Containerfile is missing or malformed")
-        self.current = f"{curtag} {cur[:19]}"
-        ref = "ghcr.io/redcodeworks/octarine-bins"
-
-        # latest must resolve to a digest
-        try:
-            latest = registry.digest(ref, "latest")
-        except registry.Absent, registry.ReadError:
-            self.fail(f"cannot resolve {ref}:latest")
-
-        # equal digests mean nothing to bump
-        if latest == cur:
-            self.status = f"nothing to bump: the pin equals {ref}:latest ({curtag})"
-            return
-        # the recipe verifies the signature and version label, then rewrites the
-        # Containerfile
-        if not just("bins-bump", "latest"):
-            self.fail(
-                "just bins-bump failed (digest, signature or version label; nothing changed)"
-            )
-        self.proposed = (
-            f"{containerfile_arg('BINS_TAG')} {containerfile_arg('BINS_DIGEST')[:19]}"
-        )
-        self.commit_pin(
-            f"Bump the octarine-bins image to {self.proposed.split(' ')[0]}",
-            f"a new octarine-bins digest, {ref}:latest verified with keys/octarine-bins.pub; its testing build is the first OS build with these binaries",
-            image_age(f"{ref}:latest"),
-        )
-
 
 def main(argv=None):
     """Run one pin check and report it in the step summary.
 
-    Receives the pin name (chunkah, brew or bins). Returns 0 after a check (bumped
+    Receives the pin name (chunkah). Returns 0 after a check (bumped
     or nothing to bump) and 1 after a failure, with the working tree restored.
     """
     ap = ci.arg_parser(__doc__)
-    ap.add_argument("pin", help="chunkah, brew or bins")
+    ap.add_argument("pin", help="chunkah")
     pin = Pin(ap.parse_args(argv).pin)
 
     # any failure restores the working tree and ends with a FAILED summary line
@@ -285,8 +180,8 @@ def main(argv=None):
         # committed
         if subprocess.run(["git", "diff", "--quiet"]).returncode != 0:
             pin.fail("the working tree is not clean")
-        kinds = {"chunkah": pin.chunkah, "brew": pin.brew, "bins": pin.bins}
-        # only the three pins have a check
+        kinds = {"chunkah": pin.chunkah}
+        # only chunkah has a check
         if pin.name not in kinds:
             pin.fail(f"unknown pin '{pin.name}'")
         kinds[pin.name]()
