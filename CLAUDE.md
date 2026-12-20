@@ -33,7 +33,9 @@ history, CI or branching internals. American English. No test reads the README.
   Helpers: `install-packages.sh`, `install-binaries.sh`, `gen-schedulers.sh`.
 - `system_files/`: copied onto `/` (PAM, sysctl, firewalld, sudoers, dconf, Flatpak preinstall lists, niri configs, `ujust` recipes under
   `usr/share/ublue-os/just/`, helpers under `usr/share/octarine-os/`, units, the Cockpit Quadlet, the SELinux module source).
-- `packages/default/`: `required-fedora.txt` (one strict dnf5 transaction) and `optional-fedora.txt` / `optional-negativo17.txt` (best effort).
+- `packages/default/`: `required-fedora.txt` (one strict dnf5 transaction) and `optional-fedora.txt` / `optional-negativo17.txt` (best effort). The host gaming tools `gamescope`, `mangohud` and `gamemode` are in
+  `optional-fedora.txt` (added 2026-12-20, Kevin: Steam is the Flatpak, no 32-bit or host Steam stack; optional so one broken dependency cannot stop the
+  build, the smoke test warns for each miss). The package's `/usr/share/gamemode/gamemode.ini` is shadowed by the image's `/etc/gamemode.ini`.
 - `config/image.env` (name, labels) and `chunkah.env` (rechunk pin); `keys/` (vendored public keys, `docs/signing-keys.md`); `Justfile` (build
   and release recipes, not in the image; `just check` = `just --fmt --check`); `githooks/` (opt-in `just install-hooks`: gitleaks pre-push,
   `ruff format` and `shfmt` pre-commit when installed).

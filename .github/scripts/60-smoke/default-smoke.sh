@@ -106,6 +106,12 @@ for p in gstreamer1-plugins-bad gstreamer1-plugins-ugly fish gum niri noctalia b
 	libguestfs-xfs virt-v2v; do
 	if rpm -q $p >/dev/null 2>&1; then echo "INFO optional package $p installed"; else echo "INFO optional package $p NOT installed"; fi
 done
+# Gaming packages (optional list, host side; Steam itself is the Flatpak): a miss is cosmetic for boot and updates, so warn. The image's own GameMode config in /etc must win over the package's
+for p in gamescope mangohud gamemode; do
+	warn "gaming package $p is installed (optional list)" "rpm -q $p"
+done
+warn "gamemoded and gamemoderun are present" "command -v gamemoded && command -v gamemoderun"
+warn "the image's /etc/gamemode.ini ships next to the package's own (the /etc copy wins)" "test -s /etc/gamemode.ini"
 # GPaste (optional, shipped but not enabled): when installed, the extension directory, its UUID and the compiled schema must be there
 if rpm -q gnome-shell-extension-gpaste >/dev/null 2>&1; then
 	warn "GPaste extension directory and UUID" "grep -qF GPaste@gnome-shell-extensions.gnome.org /usr/share/gnome-shell/extensions/GPaste@gnome-shell-extensions.gnome.org/metadata.json"
