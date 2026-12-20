@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test of the default octarine-os image, run INSIDE the freshly built image (build.yml mounts this
-# file and runs it with bash; the dx and gx variants have .github/scripts/60-smoke/dx-smoke.sh and gx-smoke.sh).
+# file and runs it with bash).
 #
 # Environment: REF (registry path of the image, for the signature policy), BASE_TAG (the base tag the build resolved).
 # Two tiers (Kevin, 2026-12-20, after the daily build of 2026-12-15 failed on an exact os-release ID and a GNOME extension the changed
@@ -85,10 +85,11 @@ done
 # Solaar is not in the image; solaar-udev keeps the Logitech device permissions (including uinput) for a Solaar Flatpak the user installs
 warn "the Solaar GUI package is NOT installed" "! rpm -q solaar"
 warn "solaar-udev rules are present and carry the uinput line" "grep -q uinput /usr/lib/udev/rules.d/42-logitech-unify-permissions.rules"
-# The VM-hosting set lives in the dx variant only: the meta packages must be absent here (the libguestfs tools stay)
-for p in libvirt qemu-kvm cockpit-machines virt-manager virt-viewer libvirt-nss; do
-	warn "VM-hosting package $p is NOT installed (dx only)" "! rpm -q $p"
+# The VM-hosting set (optional list, packages/default/optional-fedora.txt): `ujust virthost-setup` needs libvirt; a missing optional package is also in optional-packages-missing
+for p in libvirt qemu-kvm virt-install swtpm edk2-ovmf; do
+	warn "VM-hosting package $p is installed (optional list)" "rpm -q $p"
 done
+warn "the virthost-setup recipe file ships and the main justfile imports it" "test -s /usr/share/ublue-os/just/75-octarine-virthost.just && grep -qF 75-octarine-virthost.just /usr/share/ublue-os/justfile"
 warn "libguestfs tools stay (guestfish)" "rpm -q guestfs-tools"
 # The Cockpit web service is a container started by a Quadlet (ucore style): the RPM web service must not come back, the units ship and stay off
 warn "cockpit-ws RPM is NOT installed (the web service is a container)" "! rpm -q cockpit-ws"
@@ -136,8 +137,6 @@ warn "pretty name has name and image id" "grep -qE '^PRETTY_NAME=\"octarineOS \(
 
 check "signature policy parses" "python3 -m json.tool /etc/containers/policy.json"
 check "signature policy covers this image" "grep -q $REF /etc/containers/policy.json"
-check "signature policy also covers the dx variant repository" "grep -q $REF-dx /etc/containers/policy.json"
-check "signature policy also covers the gx variant repository (not published yet)" "grep -q $REF-gx /etc/containers/policy.json"
 warn "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE fedora: the base became Fedora Remix on 2026-12-15)" "( . /etc/os-release; [ \"\$ID\" = fedora ] || { [ \"\$ID\" = fedora-remix ] && case \" \$ID_LIKE \" in *\" fedora \"*) true;; *) false;; esac; } )"
 warn "release matches a numeric base tag ($BASE_TAG)" "case \"$BASE_TAG\" in [0-9]*) grep -qx \"VERSION_ID=$BASE_TAG\" /etc/os-release;; esac"
 check "sudoers valid" "visudo -c"

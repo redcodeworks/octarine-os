@@ -66,7 +66,7 @@ mkdir -p "$root/drm-amd/card0/device"
 echo 0x1002 >"$root/drm-amd/card0/device/vendor"
 export OCTARINE_SYSFS_DRM="$root/drm-amd"
 
-pub_all="octarine-os:latest octarine-os:testing octarine-os-dx:latest octarine-os-dx:testing"
+pub_all="octarine-os:latest octarine-os:testing"
 
 run() { # current ref, args...
 	local cur=$1
@@ -78,7 +78,6 @@ run() { # current ref, args...
 }
 rc=0
 base="ostree-image-signed:docker://ghcr.io/redcodeworks/octarine-os:latest"
-dx="ostree-image-signed:docker://ghcr.io/redcodeworks/octarine-os-dx:latest"
 
 # ---- a pending kernel-argument change (rpm-ostree kargs applied, not rebooted) would be replaced by the switch: warn, ask (default no), --yes goes on
 mkdir -p "$root/kbin"
@@ -96,34 +95,31 @@ krun() { # args...
 	PATH="$root/kbin:$root/fakebin:$PATH" OCTARINE_KARGS_LIB="$here/system_files/usr/share/octarine-os/lib/kargs.sh" OCTARINE_CMDLINE="$root/cmdline" OCTARINE_SWITCH_CURRENT_REF="$base" FAKE_PUBLISHED="$pub_all" just --justfile "$justfile" switch-image "$@" >"$root/out" 2>&1 </dev/null
 	rc=$?
 }
-FAKE_NEXT_EXTRA="iommu=pt" krun dx
+FAKE_NEXT_EXTRA="iommu=pt" krun testing
 check "pending kernel argument, asked (default no): WARNING with the change, nothing switched, exit 0" bash -c "[ $rc = 0 ] && grep -q 'WARNING: a pending kernel-argument change would be lost by this switch' '$root/out' && grep -q '+iommu=pt' '$root/out' && grep -q 'Left as it is' '$root/out' && ! grep -q 'bootc switch' '$LOG'"
-FAKE_NEXT_EXTRA="" krun dx --yes
+FAKE_NEXT_EXTRA="" krun testing --yes
 check "nothing pending: no warning, the switch runs" bash -c "[ $rc = 0 ] && ! grep -q 'WARNING' '$root/out' && grep -q 'sudo bootc switch' '$LOG'"
 
 # ---- staged but not booted: a second run must not call bootc again
-STAGED="ostree-image-signed:docker://ghcr.io/redcodeworks/octarine-os-dx:latest"
-run "$base" dx --yes
+STAGED="ostree-image-signed:docker://ghcr.io/redcodeworks/octarine-os:testing"
+run "$base" testing --yes
 check "the target is already staged (not booted): nothing runs, says reboot to use it, exit 0" bash -c "[ $rc = 0 ] && grep -q 'already staged: reboot' '$root/out' && ! grep -q 'bootc' '$root/log' && ! grep -q '^sudo' '$root/log'"
 
 STAGED=""
-run "$base" dx --yes
-check "--yes runs sudo bootc switch with the enforced signature policy" logged "sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os-dx:latest"
-run "$base" gx testing --yes
+run "$base" testing --yes
+check "--yes runs sudo bootc switch with the enforced signature policy" logged "sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os:testing"
+FAKE_PUBLISHED="octarine-os:latest" run "$base" testing --yes
 check "an unpublished channel is refused (exit 1)" bash -c "[ $rc = 1 ] && grep -q 'is not published' '$root/out'"
 check "an unpublished channel runs nothing" notlogged "bootc"
-FAKE_SKOPEO_DOWN=1 run "$base" dx --yes
+FAKE_SKOPEO_DOWN=1 run "$base" testing --yes
 check "an unreachable registry is reported, not treated as unpublished" bash -c "[ $rc = 1 ] && grep -q 'Could not reach the registry' '$root/out'"
 check "an unreachable registry runs nothing" notlogged "bootc"
 
-# ---- gx (the gamer image): the fake registry lacks it at first, so the refusal of an unpublished image is tested with it
-run "$base" gx --yes
-check "gx is refused as not published (exit 1), nothing runs, the target is the gx repository" bash -c "[ $rc = 1 ] && grep -q 'octarine-os-gx:latest is not published' '$root/out'"
-check "gx not published: bootc is not called" notlogged "bootc"
-FAKE_PUBLISHED="$pub_all octarine-os-gx:latest" run "$base" gx --yes
-check "gx published: the switch runs with the enforced signature policy" logged "sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os-gx:latest"
+# ---- --list and the removed images
 run "$base" --list
-check "--list has a gx row that says not published" bash -c "grep -E '^gx +not published +not published' '$root/out'"
+check "--list has a default row with the published channels and marks the current one" bash -c "grep -E '^default +published \(current\) +published' '$root/out'"
+run "$base" dx --yes
+check "the removed dx image is not accepted (exit 2), nothing runs" bash -c "[ $rc = 2 ] && grep -q 'Unknown image or channel' '$root/out' && ! grep -q 'bootc' '$root/log'"
 
 echo
 echo "$pass passed, $failn failed"

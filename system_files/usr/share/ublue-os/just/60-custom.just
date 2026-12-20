@@ -2436,7 +2436,7 @@ gnome-candy *args:
     fi
     exec just --justfile "$dir/justfile" --working-directory "$dir" "$@"
 
-# Switch between the octarineOS images (default, dx, gx) and channels (latest, testing)
+# Switch the octarineOS channel (latest, testing) or show what is published
 [group('Setup')]
 [positional-arguments]
 switch-image *args:
@@ -2456,21 +2456,19 @@ switch-image *args:
     channel=""
     for a in "$@"; do
         case "$a" in
-            help | --help | -h) printf '%s\n' 'Switch this machine to another octarineOS image or channel. `ujust switch-image [IMAGE] [CHANNEL] [--yes|--no|--list]`. Images: default, dx (developer tools), gx (gamer image). Channels: latest (the default), testing (unreleased builds; not every image has one). Without arguments it shows the current image and asks. With only an image it keeps the current channel (latest when pinned). It checks that the target is published, then runs `sudo bootc switch --enforce-container-sigpolicy`; reboot to use it, `sudo bootc rollback` to undo. --list shows what is published, --yes skips the question, --no only prints the plan. A pending kernel-argument change (applied with rpm-ostree kargs, not yet rebooted) would be replaced by the switch: it prints a WARNING and asks (default no; --yes goes on with the warning printed). Reboot first.'; exit 0 ;;
+            help | --help | -h) printf '%s\n' 'Switch this machine to another channel of the octarineOS image. `ujust switch-image [CHANNEL] [--yes|--no|--list]`. Channels: latest (the default), testing (unreleased builds). Without arguments it shows the current image and asks. It checks that the target is published, then runs `sudo bootc switch --enforce-container-sigpolicy`; reboot to use it, `sudo bootc rollback` to undo. --list shows what is published, --yes skips the question, --no only prints the plan. A pending kernel-argument change (applied with rpm-ostree kargs, not yet rebooted) would be replaced by the switch: it prints a WARNING and asks (default no; --yes goes on with the warning printed). Reboot first. (The dx, gx and NVIDIA images no longer exist; a machine still on one of them can run `sudo bootc switch --enforce-container-sigpolicy ghcr.io/redcodeworks/octarine-os:latest`.)'; exit 0 ;;
             --yes) mode=yes ;;
             --no) mode=no ;;
             --list) list=1 ;;
-            default | dx | gx) image=$a ;;
+            default) image=$a ;;
             latest | testing) channel=$a ;;
             -*) echo "Unknown option: $a (use --yes, --no or --list)" >&2; exit 2 ;;
-            *) echo "Unknown image or channel: $a (images: default, dx, gx; channels: latest, testing)" >&2; exit 2 ;;
+            *) echo "Unknown image or channel: $a (image: default; channels: latest, testing)" >&2; exit 2 ;;
         esac
     done
     name_of() {
         case "$1" in
             default) echo octarine-os ;;
-            dx) echo octarine-os-dx ;;
-            gx) echo octarine-os-gx ;;
         esac
     }
     # The running image, from the booted deployment: transport prefix and digest stripped
@@ -2487,7 +2485,7 @@ switch-image *args:
         cur_name=${name_tag%%:*}
         cur_tag=latest
         case "$name_tag" in *:*) cur_tag=${name_tag#*:} ;; esac
-        for k in default dx gx; do
+        for k in default; do
             if [ "$cur_name" = "$(name_of "$k")" ]; then cur_image=$k; registry=${cur%/*}; fi
         done
         case "$cur_tag" in latest | testing) cur_channel=$cur_tag ;; esac
@@ -2511,14 +2509,14 @@ switch-image *args:
     if [ "$list" = 1 ]; then
         tmp=$(mktemp -d)
         trap 'rm -rf -- "$tmp"' EXIT
-        for k in default dx gx; do
+        for k in default; do
             for c in latest testing; do
                 (probe "$k" "$c"; echo $? >"$tmp/$k.$c") &
             done
         done
         wait
         printf '%-12s %-18s %-18s\n' IMAGE latest testing
-        for k in default dx gx; do
+        for k in default; do
             row=$(printf '%-12s' "$k")
             for c in latest testing; do
                 case "$(cat "$tmp/$k.$c" 2>/dev/null)" in 0) s=published ;; 1) s="not published" ;; *) s=unknown ;; esac
@@ -2529,18 +2527,7 @@ switch-image *args:
         done
         exit 0
     fi
-    if [ -z "$image" ]; then
-        if menu_ready_one; then
-            menu_one "Which image?" \
-                "default^default: the base image" \
-                "dx^dx: developer tools, compilers and virtualization" \
-                "gx^gx: gamer image" || { echo "No image chosen; nothing changed."; exit 0; }
-            image=$MENU_ONE
-        else
-            echo "Name an image: default, dx or gx (ujust switch-image --help)" >&2
-            exit 2
-        fi
-    fi
+    [ -n "$image" ] || image=default
     if [ -z "$channel" ]; then
         if [ -n "$cur_channel" ] && { [ "$mode" != ask ] || ! menu_ready_one; }; then
             channel=$cur_channel
@@ -2908,7 +2895,7 @@ hardware-setup *args:
     while [ "$i" -lt "${#args[@]}" ]; do
         a=${args[$i]}
         case "$a" in
-            help | --help | -h) printf '%s\n' 'Vendor and hardware specific setup, one checklist. `ujust hardware-setup [--yes|--no|--list] [--only STEP[,STEP...]]`. Every step detects its hardware and is hidden when the machine does not have it. The menu starts with nothing ticked (a finished step is only marked done): you tick what you want to run. Steps: sensors (fan and temperature chip driver; runs ujust sensors-setup), amd-gpu (the LACT Flatpak and its daemon lactd for AMD GPUs), amd-kargs (optional: the kernel argument amdgpu.ppfeaturemask that unlocks overclocking in LACT; not shipped by default; needs sudo and a reboot, and the reboot must come BEFORE the next image update, which would otherwise replace the pending change; --list shows such a step as pending reboot), amd-cpu-gaming (GameMode tuning for amd-pstate; runs ujust gaming-setup gamemode), rocm (AMD GPU compute tools in a rootless distrobox; runs ujust toolbox rocm) and rocm-export, secure-boot (enroll the image key; runs ujust enroll-secure-boot-key), tpm-luks (TPM2 auto-unlock; runs ujust luks-tpm-unlock), fido-key (register a security key for sudo and polkit through pam_u2f; needs a touch), iommu (kernel arguments iommu=pt, plus intel_iommu=on on Intel, for device passthrough; optional; runs ujust virthost-setup --only iommu, dx image; sudo, reboot), wake-on-lan (Wake-on-LAN for the wired NIC; runs ujust wake-on-lan). The standalone recipes stay as they are; this menu only calls them. --list shows every step as available, done or not applicable with the reason. --only names steps (a step that does not apply prints "not applicable" and exits 0). --yes runs every available step that is on its recommended list (never the optional ones, and never one that is already done), --no only prints the plan. Steps that use sudo or a hardware touch say so and are never retried. The ROCm box exports nothing by default: --export also runs the export step (rocm-export: hipcc, rocminfo, rocm-smi) with distrobox-export into ~/.local/bin, resolving each real path inside the box and never overwriting a file that is not an export of that box; --unexport removes only those wrappers. Undo of an export: ujust hardware-setup --only rocm-export --unexport (or distrobox-export --bin PATH --export-path ~/.local/bin --unexport), and distrobox rm --force rocm for the box itself. Wrappers start the container on first use and cover only what is exported; entering the box (distrobox enter rocm -- rocminfo ...) always works without them. The rocm step installs the ROCm tools from Fedora in a rootless distrobox (nothing on the host); whether that build supports your GPU, for example RDNA4 gfx1201, is not verified.'; exit 0 ;;
+            help | --help | -h) printf '%s\n' 'Vendor and hardware specific setup, one checklist. `ujust hardware-setup [--yes|--no|--list] [--only STEP[,STEP...]]`. Every step detects its hardware and is hidden when the machine does not have it. The menu starts with nothing ticked (a finished step is only marked done): you tick what you want to run. Steps: sensors (fan and temperature chip driver; runs ujust sensors-setup), amd-gpu (the LACT Flatpak and its daemon lactd for AMD GPUs), amd-kargs (optional: the kernel argument amdgpu.ppfeaturemask that unlocks overclocking in LACT; not shipped by default; needs sudo and a reboot, and the reboot must come BEFORE the next image update, which would otherwise replace the pending change; --list shows such a step as pending reboot), amd-cpu-gaming (GameMode tuning for amd-pstate; runs ujust gaming-setup gamemode), rocm (AMD GPU compute tools in a rootless distrobox; runs ujust toolbox rocm) and rocm-export, secure-boot (enroll the image key; runs ujust enroll-secure-boot-key), tpm-luks (TPM2 auto-unlock; runs ujust luks-tpm-unlock), fido-key (register a security key for sudo and polkit through pam_u2f; needs a touch), iommu (kernel arguments iommu=pt, plus intel_iommu=on on Intel, for device passthrough; optional; runs ujust virthost-setup --only iommu; sudo, reboot), wake-on-lan (Wake-on-LAN for the wired NIC; runs ujust wake-on-lan). The standalone recipes stay as they are; this menu only calls them. --list shows every step as available, done or not applicable with the reason. --only names steps (a step that does not apply prints "not applicable" and exits 0). --yes runs every available step that is on its recommended list (never the optional ones, and never one that is already done), --no only prints the plan. Steps that use sudo or a hardware touch say so and are never retried. The ROCm box exports nothing by default: --export also runs the export step (rocm-export: hipcc, rocminfo, rocm-smi) with distrobox-export into ~/.local/bin, resolving each real path inside the box and never overwriting a file that is not an export of that box; --unexport removes only those wrappers. Undo of an export: ujust hardware-setup --only rocm-export --unexport (or distrobox-export --bin PATH --export-path ~/.local/bin --unexport), and distrobox rm --force rocm for the box itself. Wrappers start the container on first use and cover only what is exported; entering the box (distrobox enter rocm -- rocminfo ...) always works without them. The rocm step installs the ROCm tools from Fedora in a rootless distrobox (nothing on the host); whether that build supports your GPU, for example RDNA4 gfx1201, is not verified.'; exit 0 ;;
             --yes) mode=yes ;;
             --no) mode=no ;;
             --list) list=1 ;;
@@ -2931,7 +2918,6 @@ hardware-setup *args:
         done
     fi
 
-    image_id=$(sed -n 's/^IMAGE_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "${OCTARINE_OS_RELEASE:-/etc/os-release}" 2>/dev/null | head -n1)
     has_vendor() { # hex id
         local v
         for v in "$drm"/card*/device/vendor; do
@@ -3026,7 +3012,6 @@ hardware-setup *args:
                 if ! command -v pamu2fcfg >/dev/null 2>&1; then echo "pamu2fcfg (pam-u2f) is not installed"
                 elif ! fido_present; then echo "no security key found"; fi ;;
             iommu)
-                case "$image_id" in *-dx | *-dx-gx) ;; *) echo "needs the dx image (ujust virthost-setup)"; return ;; esac
                 [ -n "$(ls -A "${HW_IOMMU_DIR:-/sys/class/iommu}" 2>/dev/null)" ] || echo "no IOMMU found (enable VT-d or AMD-Vi in the UEFI firmware)" ;;
             wake-on-lan)
                 if ! wol_capable; then echo "no wired NIC that reports magic-packet wake"; fi ;;

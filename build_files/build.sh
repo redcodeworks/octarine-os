@@ -54,6 +54,18 @@ if grep -rqE '^toggle-nvk' /usr/share/ublue-os/just/; then
 	exit 1
 fi
 
+# `virthost-setup` lives in 75-octarine-virthost.just (the VM-hosting recipe, copied in above). The base's /usr/share/ublue-os/justfile imports one
+# file name per recipe file it ships, so a file of ours with another name must be imported by an added line (it is `import?`: a missing file is no error).
+ujust_main=/usr/share/ublue-os/justfile
+virthost_import='import? "/usr/share/ublue-os/just/75-octarine-virthost.just"'
+test -f "${ujust_main}"
+test -s /usr/share/ublue-os/just/75-octarine-virthost.just
+if ! grep -qxF "${virthost_import}" "${ujust_main}"; then
+	[[ -z "$(tail -c1 "${ujust_main}")" ]] || echo >>"${ujust_main}"
+	echo "${virthost_import}" >>"${ujust_main}"
+fi
+grep -qxF "${virthost_import}" "${ujust_main}"
+
 # sudo ignores sudoers.d files that are not mode 0440; git does not track modes
 chmod 0440 /etc/sudoers.d/10-timestamp-timeout
 visudo -c

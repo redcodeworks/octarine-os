@@ -51,13 +51,10 @@ if grep -q -- '--selected Alpha' "$LOG"; then ok "menu_multi preselects only wit
 recipe_ticks "user-setup" "$just_dir/60-custom.just" user-setup
 recipe_ticks "gaming-setup" "$just_dir/60-custom.just" gaming-setup
 recipe_ticks "niri-setup" "$just_dir/60-custom.just" niri-setup
-if [ -r "$here/variants/dx/system_files/usr/share/ublue-os/just/75-octarine-virthost.just" ]; then
-	recipe_ticks "virthost-setup" "$here/variants/dx/system_files/usr/share/ublue-os/just/75-octarine-virthost.just" virthost-setup
-	recipe_ticks "dev" "$here/variants/dx/system_files/usr/share/ublue-os/just/70-octarine-dev.just" dev
-fi
+recipe_ticks "virthost-setup" "$just_dir/75-octarine-virthost.just" virthost-setup
 
 # the plain step question ("Apply?") defaults to N without a checklist: it is the `s` kind of ask(), never a Y default
-if ! grep -rqE 'ask y "(Apply\?|Install )' "$just_dir" "$here/variants/dx/system_files/usr/share/ublue-os/just"; then ok "no step question defaults to Y"; else bad "no step question defaults to Y"; fi
+if ! grep -rqE 'ask y "(Apply\?|Install )' "$just_dir"; then ok "no step question defaults to Y"; else bad "no step question defaults to Y"; fi
 
 echo
 echo "passed: $pass, failed: $failn"

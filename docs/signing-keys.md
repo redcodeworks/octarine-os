@@ -10,11 +10,6 @@ its key, verification fails: re-read the file from the URL above and compare bef
 https://github.com/ublue-os/main/blob/main/cosign.pub (2026-11-09; the akmods repository carries the same key). CI verifies the signature of the
 base image (`silverblue-main`) against it before building on it (`base_pin.py`).
 
-`redcodeworks-toolbox-cosign.pub` is the cosign public key of the octarine-images repository (the owner's own project, renamed from fedora-toolbox on 2026-11-16,
-`cosign.pub` at https://github.com/redcodeworks/octarine-images, copied 2026-11-09, identical to the key printed in the
-README of `ghcr.io/redcodeworks/dev-packages`). Since 2026-11-16 it no longer verifies the package list images of the dx and gx variants (the lists are text files in this repository since 2026-11-18). It signs `ghcr.io/redcodeworks/datastore-images`, the opt-in datastore bundle: the dx image installs
-the key as `/etc/pki/containers/redcodeworks-toolbox.pub` and a container policy rule for that repository, so `ujust datastore-install` pulls only a bundle signed with it. The same key signs the datastore box image `ghcr.io/redcodeworks/datastore`, which gets its own rule and registries.d entry next to the bundle's (`ujust datastore-box-create`). Not this image's own signing key.
-
 Secure Boot of the kernel (no file here): `.github/scripts/40-report/secureboot_check.py` is Bluefin's and Aurora's `secureboot` recipe. It copies `vmlinuz` out of the built image and runs
 `sbverify --cert` with Universal Blue's kernel signing key, downloaded on every run from
 https://github.com/ublue-os/akmods/raw/main/certs/public_key.der (DER, converted to PEM; subject `O=Universal Blue, OU=kernel signing, CN=ublue kernel`, valid until 2124,
