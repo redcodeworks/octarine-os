@@ -97,7 +97,7 @@ history, CI or branching internals. American English. No test reads the README.
 ## Prebuilt binaries (octarine-bins)
 
 The scx schedulers, the extest libraries and Ghostty are built, signed and promoted by the separate repository `redcodeworks/octarine-bins`
-(Kevin is moving the build into this repository; until that lands the image keeps consuming the pin). `ARG BINS_TAG/BINS_DIGEST/BINS_IMAGE` in
+(Kevin tried building it in this repository on 2026-12-20 and went back to the separate repository the same day; the design is in git history, branch `feat/bins-pin-switch`). `ARG BINS_TAG/BINS_DIGEST/BINS_IMAGE` in
 the Containerfile pin it by digest; `bump-pins.yml` proposes a new digest (verified with `keys/octarine-bins.pub`, `just bins-bump [tag]`
 writes it). `install-binaries.sh` bind-mounts the image at `/binaries`, installs the listed components, checks that every ELF resolves its
 libraries in THIS image (`ldd`; 32-bit extest needs only libc-level libraries) and records licenses and sources under
@@ -105,43 +105,6 @@ libraries in THIS image (`ldd`; 32-bit extest needs only libc-level libraries) a
 nothing is enabled (preset says disable). A layout change and the pin bump ship in one pull request. Tests: `tests/image/install-binaries.sh`,
 `schedulers.sh`. `ujust scheduler` picks a scheduler at boot and for GameMode time; helper scripts are in `/usr/libexec/octarine-os/`
 (`scx-*`, `gamemode-start/end`). Details and the trust notes for the polkit rule: archive "Prebuilt binaries", "sched_ext schedulers".
-
-### Prebuilt binaries: build here (in progress, 2026-12-20)
-
-`bins/` is the source of the same three binaries, moved from the octarine-bins repository (Kevin, 2026-12-20; that repository and its
-published images stay untouched). Until the pin switch lands the image still pins the OLD octarine-bins digest and ignores `bins/`.
-- **Layout:** `bins/Containerfile` (one multi-stage build: a stage per component, `assemble`, `FROM scratch`), `components.tsv`, `builder.env`
-  (the Fedora builder, pinned by manifest-list digest; a new digest rebuilds everything), `<component>/{upstream.env,build.sh}` (scx also
-  `schedulers.tsv`, Ghostty also `zig.env`, `fetch-zig.sh`), `lib/` (parser, `fetch-source.sh`, `stage.sh`, `assemble.sh`). `just bins-build` /
-  `just bins-layout` build and check it (`.github/scripts/80-bins/bins_layout.py`, tested in `tests/py/test_bins_layout.py`).
-- **Layout contract** (what `install-binaries.sh` reads): `/COMPONENTS`, `/SOURCE`, `/BUILDINFO`, `/LICENSES/`, and per component `scx/bin/*` +
-  `schedulers.tsv`, `extest/lib/` + `lib64/libextest.so`, `ghostty/root/usr/...` + `FILES`, each with `SOURCE`, `BUILDINFO`, `LICENSES/`. A layout
-  change goes reader first.
-- **Workflow** (`bins.yml`, not a required check): a push to `testing` that touches `bins/**`, the workflow or `80-bins/**` (paths filter), or a
-  dispatch (always builds; no `pull_request` trigger). `plan` skips everything when `testing` already is the signed build of the same inputs
-  (tag `inputs-<hash>`, `bins_inputs.py`, whole image; the Justfile is no input: a `bins-build` recipe change needs a manual dispatch) and
-  reads the component list into the matrix. `build` is a matrix, one parallel job per component (`just bins-component <name>` builds only that
-  stage and writes `/out` as a normalized tar, uploaded as a workflow artifact; nothing per component goes to a registry; `fail-fast: false`, any
-  failure fails the run and `assemble` does not run). `assemble` downloads the artifacts and builds the final image with `just bins-assemble`
-  (same `Containerfile` and `assemble.sh` as the one-shot `just bins-build`: the assemble stage takes each component from the stage of that name
-  or from a named build context, `ARG <NAME>_FROM`), checks the layout and pushes
-  `ghcr.io/redcodeworks/octarine-os-bins:<date>-<sha>` (cold about 20 min wall time, no layer cache); `sign` signs it with the repository key
-  (environment `signing`) and then moves `testing`. No `latest`: the pin is bumped from the signed `testing` digest. `bins/**`, `bins.yml` and
-  `80-bins/**` are pipeline-only in `inputs_hash.py`, so a bins-only push never rebuilds the OS image. The package starts private: make it public by hand.
-- **Dependency caches** (`bins.yml`, `actions/cache` + `podman build --volume`, set by `BINS_CACHE_DIR` in `just bins-component`): dnf package cache
-  (`keepcache=1`, no `dnf5 clean all`), Cargo registry and git (scx, extest) and the Zig global cache (Ghostty, `BINS_ZIG_CACHE`, a throwaway
-  `mktemp` dir without it). Keys: `bins-deps-<component>-<hash of builder.env + the component's upstream.env>` with the prefix as restore key; Zig
-  `bins-zig-ghostty-<hash of builder.env + upstream.env + zig.env>` with NO restore key (it also holds compiled objects and grows each run: about 0.7 GB
-  per run locally). Saved only by a push to `testing`, never by a dispatch, a validation ref or the sign job (the key never meets a cache); a miss or
-  failed restore/save is a warning. They are downloads only, each verified by the build itself: dnf GPG and repo metadata, Cargo `--locked` checksums
-  of `Cargo.lock`, `zig fetch` content hashes against the pinned source's `build.zig.zon.json` (the Zig tarball itself, sha256 + minisign, and the
-  source commit check in `fetch-source.sh` are not cached). No registry layer cache by decision (2026-12-20): it would freeze the dnf layer and
-  needs extra GHCR packages. Cold versus warm, one local run, identical artifacts: scx 99 s to 73 s, extest 45 s to 24 s, Ghostty 258 s to 175 s.
-- **Pins:** scx and Ghostty by tag AND commit (the build fails unless the tag resolves to that commit), extest from Kevin's fork by commit,
-  Zig by URL and sha256 (+ minisign), the builder by digest. All bumps are by hand (no weekly check here); Zig moves only with a Ghostty pin.
-- **Determinism:** no version, revision or date goes into the image and `--timestamp 0` is passed, so the same pins give the same digest.
-- **Failure modes:** a component that does not build fails the whole build and nothing is pushed; pin it back in a pull request.
-- **Licenses:** scx GPL-2.0, extest MIT, Ghostty MIT; each component ships its license texts, `SOURCE` (exact pinned source) and `BUILDINFO`.
 
 ## Homebrew and pin bumps
 

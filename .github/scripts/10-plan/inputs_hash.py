@@ -49,14 +49,6 @@ def is_pipeline_only(path: str) -> bool:
     ):
         return True
 
-    # the prebuilt binaries have their own workflow, scripts and image (octarine-os-bins): the OS image
-    # copies a PINNED digest of it, so a change here cannot change the OS image until the pin moves
-    if (
-        path.startswith(("bins/", ".github/scripts/80-bins/"))
-        or path == ".github/workflows/bins.yml"
-    ):
-        return True
-
     # every bump script, however many there are
     if path.startswith(".github/scripts/50-bump/bump_") and path.endswith(".py"):
         return True
