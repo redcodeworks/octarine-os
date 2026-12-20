@@ -122,7 +122,7 @@ check "the kernel is the one of the base image (${BASE_KERNEL:-unset})" "kernel_
 check "the initramfs for the kernel exists" "test -s ${modules_dir}/${kver}/initramfs.img"
 
 echo "== checks of the default image that still apply"
-check "release is Fedora" "grep -qx ID=fedora ${os_release}"
+check "release is the Fedora family (ID=fedora, or ID=fedora-remix with ID_LIKE fedora: the base became Fedora Remix on 2026-12-15)" "( . ${os_release}; [ \"\$ID\" = fedora ] || { [ \"\$ID\" = fedora-remix ] && case \" \$ID_LIKE \" in *\" fedora \"*) true;; *) false;; esac; } )"
 check "pretty name" "grep -qE '^PRETTY_NAME=\"octarineOS \([0-9]{8}-[0-9a-f]{7,}\)\"\$' ${os_release}"
 check "image id" "grep -qx 'IMAGE_ID=\"${EXPECT_IMAGE_ID:-octarine-os-gx}\"' ${os_release}"
 check "image version has the build's version format" "grep -qE '^IMAGE_VERSION=\"${version_re}\"\$' ${os_release}"
