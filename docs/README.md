@@ -17,3 +17,4 @@ What each top-level directory is for:
 
 Before editing: pushes that touch only the documentation (this folder and the top-level Markdown files) do not trigger an
 image build.
+- [`archive/`](archive/): history. `CLAUDE-md-2026-12-20.md` is the full project memory from before the archive pass (it still describes the removed variant images).
