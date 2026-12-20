@@ -6,8 +6,8 @@ name: Build container image
 # the plan job skips the heavy build when only docs changed (list in .github/scripts/10-plan/plan_build.py) and the
 # aggregate job named "Build and push image" then passes without it. There is no pull_request trigger: a dev branch
 # is checked by test.yml, the image is built when the change is merged into `testing`. A push whose default-image inputs
-# (inputs_hash.py: everything but docs and the files only the dx or gx images use) equal those of an already published, signed `testing`
-# image builds nothing (a dx-only or gx-only change), and on `main` promotes by the same rule. A manual dispatch from any
+# (inputs_hash.py: everything but docs, tests and the pipeline-only files) equal those of an already published, signed `testing`
+# image builds nothing (a docs-only or pipeline-only change), and on `main` promotes by the same rule. A manual dispatch from any
 # other branch (`gh workflow run build.yml --ref <branch>`) builds as validation only: nothing is pushed or signed.
 on:
   schedule:
@@ -125,7 +125,7 @@ jobs:
           revision=$(label org.opencontainers.image.revision)
           created=$(label org.opencontainers.image.created)
           repo_same=false
-          # equal default-image inputs count as the same repository (docs-only, dx-only and gx-only changes do not rebuild it)
+          # equal default-image inputs count as the same repository (docs-only and pipeline-only changes do not rebuild it)
           if [[ -n "${revision}" ]] && git cat-file -e "${revision}^{commit}" 2>/dev/null \
               && [[ "$(uv run --frozen --no-dev python -I .github/scripts/10-plan/inputs_hash.py vanilla "${revision}")" == "$(uv run --frozen --no-dev python -I .github/scripts/10-plan/inputs_hash.py vanilla HEAD)" ]]; then
             repo_same=true
@@ -156,8 +156,8 @@ jobs:
         run: |
           uv run --frozen --no-dev python -I .github/scripts/10-plan/plan_promote.py "${EVENT}" "${REF}" "${AFTER}" | tee -a "${GITHUB_OUTPUT}"
 
-      # A push to testing whose default-image inputs equal those of a published testing image (a dx-only or gx-only change) needs no
-      # build: the plan ends green and the aggregate check passes (see CLAUDE.md "dx image" and plan_vanilla_reuse.py)
+      # A push to testing whose default-image inputs equal those of a published testing image (a docs-only or pipeline-only change) needs no
+      # build: the plan ends green and the aggregate check passes (see plan_vanilla_reuse.py)
       - name: Look for an identical default-image build on testing
         id: reuse
         if: steps.plan.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/testing'
@@ -538,7 +538,7 @@ jobs:
         run: |
           set -euox pipefail
           # One push, the other tags are registry-side copies of its digest: every tag shares one manifest digest and
-          # one signature, which is what lets the dx promotion match the tested image
+          # one signature, which is what lets the promotion match the tested image
           read -r first _ <<< "${ALIAS_TAGS}"
           uv run --frozen --no-dev python -I .github/scripts/30-publish/push_tags.py "${IMAGE_NAME}:${first}" "${IMAGE_REGISTRY}/${IMAGE_NAME}" ${ALIAS_TAGS}
 
@@ -727,47 +727,8 @@ jobs:
             echo "signed: ${tag}"
           done
 
-  # Starts the variant workflow (build-variant.yml, once per variant: dx and gx, each its OWN run that can be re-run on its own) for the commit just built, on the same
-  # ref, so its run is recorded on that branch and its file is the branch's own. One-way: it needs the base's aggregate result,
-  # nothing of the base needs it. always() because the implicit success() is false when any ancestor job was skipped (promote on
-  # a testing push). It waits until the variant run EXISTS (not until it ends) and fails if none appears; re-running this job alone
-  # (or one matrix leg: "re-run failed jobs") dispatches again. Only for main and testing; there is no pull_request trigger.
-  # The two legs are independent (`fail-fast: false`): a failed dispatch of one leaves the other running, and neither waits for the other or for the
-  # variant runs, which have their own concurrency groups, sign jobs and results (2026-11-17: one matrix job replaced dispatch_dx and dispatch_gx).
-  dispatch_variant:
-    name: Start the ${{ matrix.variant }} build
-    needs: [build_result, build_push, promote]
-    if: always() && needs.build_result.result == 'success' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/testing')
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [dx, gx]
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up the CI Python
-        uses: ./.github/actions/setup-ci-python
-
-      - name: Dispatch the variant workflow on this ref
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REF: ${{ github.ref_name }}
-          VARIANT: ${{ matrix.variant }}
-          # main: the digest of the default image this run published or promoted (empty when nothing new was built: a docs-only
-          # merge or an unchanged scheduled run); the variant builds on exactly that digest. The default image's own `latest` moves in the
-          # `publish` job, which does not wait for the variants and which they do not wait for. Empty on testing.
-          BASE_DIGEST: ${{ github.ref == 'refs/heads/main' && (needs.build_push.outputs.digests || needs.promote.outputs.digests) || '' }}
-        run: uv run --frozen --no-dev python -I .github/scripts/30-publish/dispatch_variant.py "${{ github.ref == 'refs/heads/testing' && 'testing' || 'latest' }}" "${GITHUB_SHA}" "${BASE_DIGEST}"
-
   # Main only: the default image's OWN `latest` moves to the digest this run built or promoted, after its signature was checked by the sign job (the dated tags
-  # exist already). Independent of the dx image (2026-11-16): nothing waits for dx and dx never gates it. Nothing new (a docs-only merge, an unchanged
+  # exist already). Nothing new (a docs-only merge, an unchanged
   # scheduled run) means no digest and no publish. Called, not dispatched: the digest is handed over and the job re-runs with "re-run failed jobs".
   publish:
     name: Publish latest
@@ -783,7 +744,7 @@ jobs:
       image: default
       digest: ${{ needs.build_push.outputs.digests || needs.promote.outputs.digests }}
 
-  # A failed daily or promotion build of the default image (or of its publish step): ONE issue (label ci-failure-default, a comment per further failure, closed by the next green run), like the dx and publish alerts: a scheduled run
+  # A failed daily or promotion build of the default image (or of its publish step): ONE issue (label ci-failure-default, a comment per further failure, closed by the next green run), like the publish alert: a scheduled run
   # that fails e-mails nobody who is not watching Actions. A cancelled run raises nothing and closes nothing. Needs issues: write only.
   alert:
     name: Report a failed daily or promotion build of the default image

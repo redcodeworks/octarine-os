@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decide whether a push to `testing` can skip the default image build because an image
 built from identical inputs is already published (same vanilla_inputs, see
-inputs_hash.py: a dx-only or docs-only change), and print key=value lines (for
+inputs_hash.py: a docs-only or pipeline-only change), and print key=value lines (for
 $GITHUB_OUTPUT). Usage: plan_vanilla_reuse.py <event> <ref> <after>
 
   reuse=true|false

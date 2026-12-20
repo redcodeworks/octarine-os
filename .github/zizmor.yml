@@ -8,8 +8,6 @@ rules:
   self-repository:
     ignore:
       - action.yml
-      - build-variant.yml
-      - dx-image.yml
       - build.yml
       - bump-pins.yml
       - prune-daily.yml

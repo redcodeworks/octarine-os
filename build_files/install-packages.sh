@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the package lists of ONE image kind: install-packages.sh <directory>, for example `install-packages.sh /ctx/packages`.
-# The lists are plain text files in this repository (packages/default, packages/dx, packages/gx); the Containerfile of each image copies
+# The lists are plain text files in this repository (packages/default); the Containerfile copies
 # its directory into the build context. Moved here from the octarine-bins image on 2026-11-18 (its installer, same contract, same file names).
 #
 # Order: required first, then optional; inside a tier fedora, negativo17, copr. A missing file is skipped.

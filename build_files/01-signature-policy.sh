@@ -6,17 +6,14 @@ echo "::group:: ===$(basename "$0")==="
 set -eoux pipefail
 
 # Needs IMAGE_ORG and IMAGE_NAME (Containerfile build args) and cosign.pub from the repo root.
-# Everything is derived from them, so a fork only changes config/image.env and cosign.pub. The default image and the developer
-# image (<name>-dx, built from the published default image) and the gamer image (<name>-gx) all get a rule for ALL THREE repositories
-# (their rules make a machine that boots this image able to switch to them later), so a machine on any of them can switch to another
-# with --enforce-container-sigpolicy. A machine can switch to a repository only once it has booted an image that carries its rule.
-# (The NVIDIA variants and dx-gx were removed on 2026-12-20: their rules are gone too; a machine on an old image keeps its own policy.)
+# Everything is derived from them, so a fork only changes config/image.env and cosign.pub. The rule is for this one repository; it is what
+# makes `bootc switch --enforce-container-sigpolicy` and the updates of a machine on this image check the signature. (Until 2026-12-20 the
+# policy also named the dx, gx, NVIDIA and dx-gx repositories so a machine could switch between the variants; those images no longer exist
+# and a machine on an old image keeps its own policy.)
 if [[ -n "${IMAGE_ORG:-}" && -n "${IMAGE_NAME:-}" && -f /ctx/cosign.pub ]]; then
 	org="${IMAGE_ORG,,}"
 	name="${IMAGE_NAME,,}"
-	base_name="${name%-dx}"
-	base_name="${base_name%-gx}"
-	refs="ghcr.io/${org}/${base_name} ghcr.io/${org}/${base_name}-dx ghcr.io/${org}/${base_name}-gx"
+	refs="ghcr.io/${org}/${name}"
 	key="/etc/pki/containers/${org}-${name}.pub"
 	install -Dm644 /ctx/cosign.pub "${key}"
 	printf 'docker:\n  ghcr.io/%s:\n    use-sigstore-attachments: true\n' "${org}" \

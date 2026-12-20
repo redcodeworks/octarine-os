@@ -12,11 +12,11 @@ Environment: PROMOTE_ENABLED (must be `true`), IMAGE (the registry image; its
 
 Promote only when all hold:
   * event is push, ref is refs/heads/main, and <after> is a merge commit (two parents);
-  * the default-image inputs (vanilla_inputs, inputs_hash.py: every file except docs and
-    the dx-only files) of the testing side (<after>^2) and of <after> are equal;
+  * the default-image inputs (vanilla_inputs, inputs_hash.py: every file except docs, tests
+    and the pipeline-only files) of the testing side (<after>^2) and of <after> are equal;
   * walking first-parent history back from <after>^2, the nearest commit C that has a
     published `testing-<short sha>` image is reached without crossing a commit whose
-    vanilla_inputs differ (so a docs-only or dx-only testing tip, which has no image of
+    vanilla_inputs differ (so a docs-only or pipeline-only testing tip, which has no image of
     its own, promotes the image of the commit behind it).
 Anything else (schedule, dispatch, non-merge push, differing inputs, no image, disabled)
 means build. EXCEPT a registry that cannot be read (a read error, not an absent tag):

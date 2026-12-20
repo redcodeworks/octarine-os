@@ -1,5 +1,5 @@
 """The scripts that decide what the pipeline builds, promotes or reuses (inputs_hash,
-plan_promote, plan_vanilla_reuse, plan_dx) in real git repositories against the fake
+plan_promote, plan_vanilla_reuse) in real git repositories against the fake
 registry.
 """
 
@@ -28,20 +28,16 @@ def commit(repo, message, **files):
 
 
 def hashes(repo, rev="HEAD"):
-    """Return the (vanilla, dx, gx) input hashes of a revision, as inputs_hash.py prints
-    them.
+    """Return the 1-tuple (vanilla,) with the image input hash of a revision, as
+    inputs_hash.py prints it.
     """
-    # one script run per kind of hash
-    return tuple(
-        script("inputs_hash.py", kind, rev, cwd=repo).stdout.strip()
-        for kind in ("vanilla", "dx", "gx")
-    )
+    return (script("inputs_hash.py", "vanilla", rev, cwd=repo).stdout.strip(),)
 
 
 @pytest.fixture
 def repo(tmp_path):
-    """A repository on branch testing with one file in each input group (default, dx,
-    gx, docs, tests, shared and pipeline-only).
+    """A repository on branch testing with one file in each input group (image, docs,
+    tests and pipeline-only).
     """
     r = tmp_path / "repo"
     r.mkdir()
@@ -51,14 +47,9 @@ def repo(tmp_path):
         "base",
         files={
             "system_files/x": "a",
-            "variants/dx/f": "a",
-            "variants/gx/f": "a",
             "README.md": "a",
             "docs/n.md": "a",
             "tests/t.sh": "a",
-            "keys/redcodeworks-toolbox-cosign.pub": "a",
-            ".github/workflows/dx-image.yml": "a",
-            ".github/scripts/10-plan/plan_dx.py": "a",
             ".github/workflows/test.yml": "a",
         },
     )
@@ -73,10 +64,6 @@ def repo(tmp_path):
         ({"tests/t.sh": "b"}, ()),  # tests are no input of any image
         ({".github/workflows/test.yml": "b"}, ()),  # pipeline-only
         ({"system_files/x": "b"}, (0,)),  # the default image
-        ({"variants/dx/f": "b"}, (1,)),  # dx only
-        ({"variants/gx/f": "b"}, (2,)),  # gx only
-        ({".github/workflows/dx-image.yml": "b"}, (1, 2)),  # shared by both variants
-        ({".github/scripts/10-plan/plan_dx.py": "b"}, (1, 2)),
     ],
 )
 def test_which_input_hashes_a_change_moves(repo, change, moves):
@@ -85,7 +72,7 @@ def test_which_input_hashes_a_change_moves(repo, change, moves):
     commit(repo, "change", files=change)
     after = hashes(repo)
     # the indexes of the hashes that changed
-    assert tuple(i for i in range(3) if before[i] != after[i]) == moves
+    assert tuple(i for i in range(1) if before[i] != after[i]) == moves
 
 
 def test_an_unknown_revision_fails(repo):
@@ -210,10 +197,8 @@ def reuse(repo, after, **extra):
     )
 
 
-def test_a_dx_only_or_docs_only_change_reuses_the_default_image_of_the_commit_behind(
-    repo, reg
-):
-    """A dx only or docs only change reuses the default image of the commit behind."""
+def test_a_docs_only_change_reuses_the_default_image_of_the_commit_behind(repo, reg):
+    """A docs only change reuses the default image of the commit behind."""
     code = commit(repo, "code", files={"system_files/x": "b"})
     reg.put(IMAGE, f"testing-{short(repo, code)}", "tested")
     tip = commit(repo, "docs", files={"README.md": "b"})
@@ -253,119 +238,3 @@ def test_only_a_push_to_testing_reuses(repo, reg):
         extra={"IMAGE": IMAGE},
     )
     assert outputs(p)["reuse"] == "false"
-
-
-# ---- plan_dx: skip, promote or build per channel
-DX = "ghcr.io/redcodeworks/octarine-os-dx"
-BASE_LABEL, INPUTS_LABEL = (
-    "org.opencontainers.image.base.digest",
-    "io.github.redcodeworks.octarine-os.dx-inputs",
-)
-
-
-@pytest.fixture
-def dx_world(repo, reg, tmp_path):
-    """A world for plan_dx: a repository, a fake registry with a signed default image at
-    latest, and the dx input hash of HEAD.
-    """
-    (repo / "cosign.pub").write_text("key\n")
-    base = reg.put(IMAGE, "latest", "the base")
-    inputs = hashes(repo)[1]
-    return {
-        "repo": repo,
-        "reg": reg,
-        "base": base,
-        "inputs": inputs,
-        "out": tmp_path / "plan-out",
-    }
-
-
-def plan_dx(w, **extra):
-    """Run plan_dx.py for the world; returns the process and its step outputs as a dict.
-
-    Extra keyword arguments add or override environment variables.
-    """
-    w["out"].write_text("")
-    p = script(
-        "plan_dx.py",
-        cwd=w["repo"],
-        extra={
-            "CHANNEL": "latest",
-            "GITHUB_REPOSITORY_OWNER": "RedCodeWorks",
-            "GITHUB_OUTPUT": str(w["out"]),
-            **extra,
-        },
-    )
-    # the step outputs are key=value lines
-    return p, dict(line.split("=", 1) for line in w["out"].read_text().splitlines())
-
-
-def publish_dx(w, tag, base=None, inputs=None, content=None):
-    """Publish a dx image tag with the two labels (base digest and inputs); returns its
-    digest.
-
-    The base and inputs default to the world's current values.
-    """
-    return w["reg"].put(
-        DX,
-        tag,
-        content or f"dx {tag}",
-        {BASE_LABEL: base or w["base"], INPUTS_LABEL: inputs or w["inputs"]},
-    )
-
-
-def test_unchanged_base_and_inputs_skip(dx_world):
-    """Unchanged base and inputs skip."""
-    publish_dx(dx_world, "latest")
-    p, out = plan_dx(dx_world)
-    assert (
-        p.returncode == 0
-        and (out["build"], out["promote"]) == ("false", "false")
-        and out["base_digest"] == dx_world["base"]
-    )
-
-
-def test_a_changed_base_builds(dx_world):
-    """A changed base builds."""
-    publish_dx(dx_world, "latest", base="sha256:" + "e" * 64)
-    assert plan_dx(dx_world)[1]["build"] == "true"
-
-
-def test_nothing_published_builds(dx_world):
-    """Nothing published builds."""
-    assert plan_dx(dx_world)[1]["build"] == "true"
-
-
-def test_force_builds_although_nothing_changed(dx_world):
-    """Force builds although nothing changed."""
-    publish_dx(dx_world, "latest")
-    assert plan_dx(dx_world, FORCE="true")[1]["build"] == "true"
-
-
-def test_a_signed_tested_image_with_the_same_labels_is_promoted(dx_world):
-    """A signed tested image with the same labels is promoted."""
-    publish_dx(dx_world, "latest", inputs="sha256:other")
-    digest = publish_dx(dx_world, f"testing-{short(dx_world['repo'], 'HEAD')}")
-    p, out = plan_dx(dx_world)
-    assert (out["build"], out["promote"], out["source_digest"]) == (
-        "false",
-        "true",
-        digest,
-    )
-
-
-def test_a_matching_image_whose_signature_does_not_verify_is_not_promoted(dx_world):
-    """A matching image whose signature does not verify is not promoted."""
-    publish_dx(dx_world, "latest", inputs="sha256:other")
-    publish_dx(dx_world, f"testing-{short(dx_world['repo'], 'HEAD')}")
-    p, out = plan_dx(dx_world, COSIGN_MODE="nosig")
-    assert (
-        p.returncode == 1
-    )  # the base itself must verify first: nothing is built on an unverified base
-
-
-def test_an_unreadable_published_image_never_skips(dx_world):
-    """An unreadable published image never skips."""
-    publish_dx(dx_world, "latest")
-    p, out = plan_dx(dx_world, REG_READ_ERROR=f"{DX}:latest")
-    assert out["build"] == "true"

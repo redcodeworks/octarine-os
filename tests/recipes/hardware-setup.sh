@@ -59,11 +59,8 @@ export HW_EXPORT_DIR="$root/exportbin" HW_KFD="$root/m/kfd" OCTARINE_BOX_EXPORT_
 export OCTARINE_MENU_LIB="$here/system_files/usr/share/octarine-os/lib/menu.sh" OCTARINE_KARGS_LIB="$here/system_files/usr/share/octarine-os/lib/kargs.sh"
 export OCTARINE_UJUST="$bin/ujust" HW_RETRY_WAIT=0
 
-osrel="$root/os-release"
-echo 'IMAGE_ID="octarine-os"' >"$osrel"
-export OCTARINE_OS_RELEASE="$osrel"
 
-# a machine: AMD GPU (amdgpu loaded), amd-pstate active, TPM, EFI, LUKS volume, a security key; no dx
+# a machine: AMD GPU (amdgpu loaded), amd-pstate active, TPM, EFI, LUKS volume, a security key
 rm -rf "$root/m"
 mkdir -p "$root/m"
 card() {

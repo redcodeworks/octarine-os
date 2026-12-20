@@ -59,3 +59,19 @@ guestfs-tools
 libguestfs
 libguestfs-xfs
 virt-v2v
+
+# --- VM hosting (the set `ujust virthost-setup` configures; kept from the retired dx image on 2026-12-20, Kevin: "I will still need VM hosting") ---
+# libvirt, qemu-kvm and virt-install are the host; swtpm and edk2-ovmf give guests a TPM and UEFI (Windows 11); virtiofsd shares folders; dnsmasq serves the default NAT network;
+# virt-manager and virt-viewer are the GUI; libvirt-nss resolves guest names; cockpit-machines is the Cockpit page. Optional: a rename in a Fedora release never fails the build.
+libvirt
+qemu-kvm
+virt-install
+virt-manager
+virt-viewer
+virtiofsd
+swtpm
+swtpm-tools
+dnsmasq
+edk2-ovmf
+libvirt-nss
+cockpit-machines

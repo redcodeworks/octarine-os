@@ -1,5 +1,5 @@
 # Opt-in export of a few binaries from a distrobox to the host's ~/.local/bin (`distrobox-export --bin`). Sourced by
-# `ujust hardware-setup` (rocm) and `ujust dev` (cuda); nothing is exported unless the user asks (--export), and
+# `ujust hardware-setup` (rocm); nothing is exported unless the user asks (--export), and
 # --unexport removes only the wrappers of this box.
 #
 #   box_export <box> <dir> export|unexport <binary>...
