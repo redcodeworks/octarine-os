@@ -195,7 +195,7 @@ done
 warn "niri config parts shipped (/etc/niri)" "test -s /etc/niri/config.kdl && test -s /etc/niri/40-binds.kdl && test -s /etc/niri/50-noctalia.kdl && test -s /etc/niri/35-gestures.kdl && test -s /etc/niri/45-workspaces.kdl && test -s /etc/niri/60-window-rules.kdl"
 warn "niri-setup source files shipped" "test -s /usr/share/octarine-os/niri-setup/niri-portals.conf && test -s /usr/share/octarine-os/niri-setup/10-octarine-os.toml && test -s /usr/share/octarine-os/niri-setup/keybinds/standard.kdl.in && test -s /usr/share/octarine-os/niri-setup/keybinds/compact.kdl.in && test -s /usr/share/octarine-os/niri-setup/keybinds/hhkb.kdl.in"
 warn "niri accepts the shipped config when niri is installed" "! command -v niri || niri validate -c /etc/niri/config.kdl"
-warn "flatpak preinstall list" "test -s /usr/share/flatpak/preinstall.d/gnome.preinstall"
+warn "flatpak preinstall lists (gnome and the owner's own)" "test -s /usr/share/flatpak/preinstall.d/gnome.preinstall && test -s /usr/share/flatpak/preinstall.d/kevin.preinstall"
 
 # ---- ujust recipes (the assembled justfile)
 summary=$(just --justfile /usr/share/ublue-os/justfile --summary 2>&1)
