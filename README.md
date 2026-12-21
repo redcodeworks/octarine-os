@@ -53,7 +53,7 @@ Added by this image:
 - Installed on first boot: command-line tools from Homebrew
 
 **Distrobox**
-- `ujust toolbox`: creates and manages the shipped distrobox containers (`dev-toolbox`, `gaming`)
+- `ujust toolbox`: creates and manages the shipped distrobox containers (`rocm`, `gaming`)
 
 **Hardening and defaults**
 - sshd hardening: no root login, no X11 or TCP forwarding

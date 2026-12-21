@@ -3927,19 +3927,7 @@ toolbox *args:
         exit 0
     fi
 
-    # `dev` is the old name of dev-toolbox. If a state file of the old toolbox exists, `dev` still means that
-    # old box, for --remove only (legacy=1); otherwise it is an alias for dev-toolbox.
-    legacy=0
     src=$name
-    if [ "$name" = dev ] && [ ! -r "$defs_dir/dev.ini" ]; then
-        src=dev-toolbox
-        if [ -f "$state_dir/dev" ]; then
-            legacy=1
-        else
-            echo "Note: the toolbox 'dev' is now called dev-toolbox; using dev-toolbox."
-            name=dev-toolbox
-        fi
-    fi
     if ! [[ "$name" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || [ ! -r "$defs_dir/$src.ini" ]; then
         echo "Unknown toolbox '$name'. Known toolboxes: $(known_toolboxes | tr '\n' ' ')" >&2
         exit 2
@@ -4780,21 +4768,6 @@ toolbox *args:
         if [ "$new" != "$box" ]; then record "conf-value $new"; fi
         disable_shadow
         echo "   distrobox enter now opens $new."
-    }
-
-    # dev-toolbox replaces the toolbox that used to be called dev: say how to remove the old container and state
-    old_dev_note() {
-        [ "$box" = dev-toolbox ] || return 0
-        if [ -f "$state_dir/dev" ] || container_exists dev; then
-            echo
-            echo "An older toolbox named 'dev' is still around (it was renamed to dev-toolbox). To remove it:"
-            if [ -f "$state_dir/dev" ]; then
-                echo "  ujust toolbox dev --remove     (removes the container and what it recorded in $state_dir/dev)"
-            else
-                echo "  distrobox rm --force dev"
-            fi
-            echo "  Run it after checking that the exports in $export_dir now point at dev-toolbox (rerun this recipe if not)."
-        fi
     }
 
     # Run a command in the box with a sudo stub first on PATH and no_new_privs, so even an
@@ -5708,12 +5681,6 @@ toolbox *args:
         refresh_apps
     }
 
-    if [ "$legacy" = 1 ] && [ "$remove" != 1 ]; then
-        echo "The old toolbox 'dev' (state file $state_file) is now called dev-toolbox. Only" >&2
-        echo "'ujust toolbox dev --remove' works on the old one; create the new one with: ujust toolbox dev-toolbox" >&2
-        exit 2
-    fi
-
     if [ "$ide" = 1 ]; then
         if [ "$remove" = 1 ]; then ide_remove || failed=1; else do_ide || failed=1; fi
         exit "$failed"
@@ -5808,7 +5775,6 @@ toolbox *args:
     fi
     step_box || {
         undo_note
-        old_dev_note
         exit "$failed"
     }
     step_default
@@ -5824,5 +5790,4 @@ toolbox *args:
     done
     do_apps
     undo_note
-    old_dev_note
     exit "$failed"

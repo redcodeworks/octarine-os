@@ -256,7 +256,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   overwriting. Tests: every recipe gets a stub-based test; fake a terminal with `OCTARINE_MENU_FORCE_TTY=1`; never write the real home.
 - **Recipe list** (details in the README table and `--help`): `user-setup`, `flatpak-preinstall`, `gaming-setup`, `niri-setup`, `gnome-candy`
   (runs recipes of candy-for-gnome `main` as the user; a new revision is shown and approved once), `toolbox` (distrobox definitions under
-  `usr/share/ublue-os/distrobox/*.ini|.conf`: `dev-toolbox`, `gaming`, `rocm`), `switch-image` (channels `latest` and `testing` of the one
+  `usr/share/ublue-os/distrobox/*.ini|.conf`: `gaming`, `rocm`; the `dev-toolbox` definition was removed 2026-12-20, the owner's dev box is a `fedora` distrobox he made by hand), `switch-image` (channels `latest` and `testing` of the one
   image, `--list`, enforced signature policy, warns about a pending kernel-argument change), `luks-tpm-unlock`, `sensors-setup`,
   `hardware-setup` (checklist of steps, each hidden without its hardware: sensors, AMD GPU/LACT/kargs/CPU gaming, rocm and its export,
   secure-boot, tpm-luks, fido-key, iommu, wake-on-lan), `scheduler`, `wake-on-lan`, `device-access`, `windows-dualboot`, `virthost-setup`, `toggle-updates`,
