@@ -299,7 +299,8 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
 - **Boot menu** (`octarine-keep-deployments.service` at each boot): keeps the newest three deployments of the latest kernel and one of each of
   the two kernels before it (at most five), unpins the rest; the booted deployment is always pinned. Archive "Boot menu".
 - **Hardware targeting:** AMD-only settings are guarded by a DRM vendor check, never set for everyone. ROCm is not in the image: the `rocm`
-  step of `hardware-setup` creates a rootless distrobox. Boxes export binaries only with `--export`.
+  step of `hardware-setup` creates a rootless distrobox (`rocm.ini` stays; it carries `libdrm-devel` so `rocm-smi` finds the unversioned `libdrm_amdgpu.so`;
+  `rocminfo` lists the owner's gfx1201 GPU, no compute workload was run). Boxes export binaries only with `--export`.
 
 ## Forking
 
