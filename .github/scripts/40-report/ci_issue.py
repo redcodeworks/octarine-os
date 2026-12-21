@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""One issue per ongoing failure of a variant image (dx or gx, one label each:
-ci-failure-dx, ci-failure-gx) / its `latest` publishing on main, without duplicates
+"""One issue per ongoing failure of the image build or its `latest` publishing on main
+(label ci-failure-default), without duplicates
 (deduplicated on the LABEL, not on the title). Usage: ci_issue.py fail|recover
 
   fail      a run failed: open the issue, or add a comment to the one that is already
@@ -15,7 +15,7 @@ watchers).
 
 Environment: GITHUB_TOKEN (permission issues: write), GITHUB_REPOSITORY, SHA (the commit
 of the run), CHANNEL (default latest), RUN_URL (default: this run), NEEDS_JSON
-(toJSON(needs), optional: names the failed jobs), LABEL (default ci-failure-dx),
+(toJSON(needs), optional: names the failed jobs), LABEL (default ci-failure-default),
 DOCS_URL (the CLAUDE.md section), NOW (default: today's date, for tests), and for the
 default build's alert (LABEL=ci-failure-default): ISSUE_TITLE, ISSUE_BODY (the text of a
 new issue), LABEL_DESC, FAIL_COMMENT and RECOVER_COMMENT.
@@ -70,7 +70,7 @@ def cause_text(info) -> str:
 
 
 def main(argv=None):
-    """Open, update or close the failure issue of a dx or latest publication.
+    """Open, update or close the failure issue of the image build or its latest publication.
 
     Receives the mode: `fail` opens an issue or comments on the open one, `recover`
     comments and closes it. Reads GITHUB_REPOSITORY, SHA and the optional CHANNEL,
@@ -84,7 +84,7 @@ def main(argv=None):
     repo = {"owner": owner, "repo": name}
     sha = os.environ["SHA"]
     channel = env("CHANNEL") or "latest"
-    label = env("LABEL") or "ci-failure-dx"
+    label = env("LABEL") or "ci-failure-default"
     run_url = (
         env("RUN_URL")
         or f"{env('GITHUB_SERVER_URL') or 'https://github.com'}/{owner}/{name}/actions/runs/{env('GITHUB_RUN_ID') or '0'}"
@@ -126,7 +126,7 @@ def main(argv=None):
                     "name": label,
                     "color": "B60205",
                     "description": env("LABEL_DESC")
-                    or "dx or latest was not published (one open issue at a time)",
+                    or "the image or its latest was not published (one open issue at a time)",
                 },
                 **repo,
             )
@@ -154,18 +154,18 @@ def main(argv=None):
             )
             ci.log.info(f"commented on #{number} for {run_url}")
         elif number is None:
-            body = f"""The dx image of channel {channel} (or the publication of its `latest`) failed on main, so `octarine-os-dx:latest` stays on the previous image (the default image publishes its own `latest` independently).
+            body = f"""The image of channel {channel} (or the publication of its `latest`) failed on main, so `octarine-os:latest` stays on the previous image.
 
 - Run: {run_url}
 - Commit: {sha}
 - Failed job(s): {failed}
 
-What you can do: re-run the failed dx run (a green re-run publishes). The default image is not held back by dx. See {docs}.
+What you can do: re-run the failed run (a green re-run publishes). See {docs}.
 
 Later failures are added to this issue as comments; it closes itself when `latest` moves again."""
             rest.issues.create(
                 data={
-                    "title": f"dx/latest not published: {channel} {sha[:7]}",
+                    "title": f"latest not published: {channel} {sha[:7]}",
                     "body": body,
                     "labels": [label],
                 },

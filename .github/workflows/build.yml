@@ -786,7 +786,6 @@ jobs:
       contents: read
       packages: write
     with:
-      image: default
       digest: ${{ needs.build_push.outputs.digests || needs.promote.outputs.digests }}
 
   # A failed daily or promotion build of the default image (or of its publish step): ONE issue (label ci-failure-default, a comment per further failure, closed by the next green run), like the publish alert: a scheduled run

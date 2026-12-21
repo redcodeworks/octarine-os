@@ -354,13 +354,13 @@ def test_the_first_failure_opens_one_issue_with_the_label_and_the_failed_job(
     assert (
         p.returncode == 0
         and len(github.opened) == 1
-        and github.labels == ["ci-failure-dx"]
+        and github.labels == ["ci-failure-default"]
         and not github.comments
     )
     issue = github.opened[0]
     assert (
-        issue["labels"] == ["ci-failure-dx"]
-        and issue["title"] == "dx/latest not published: latest 0123456"
+        issue["labels"] == ["ci-failure-default"]
+        and issue["title"] == "latest not published: latest 0123456"
         and "Failed job(s): build" in issue["body"]
         and "https://example/run/9" in issue["body"]
     )
@@ -603,7 +603,7 @@ def test_prune_plan_lists_only_octarine_os_and_protects_the_digest_behind_latest
 def test_prune_plan_stops_when_latest_cannot_be_read(reg, tmp_path):
     """A missing or unreadable `latest` fails the plan: nothing is pruned blind."""
     out = tmp_path / "out"
-    # no latest in the registry (the dx and gx images are gone the same way)
+    # no latest in the registry
     p = script("prune_plan.py", extra={"OWNER": "o", "GITHUB_OUTPUT": str(out)})
     assert p.returncode == 1 and "cannot read ghcr.io/o/octarine-os:latest" in p.stderr
     assert not out.exists()

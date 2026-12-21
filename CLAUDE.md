@@ -168,7 +168,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   test, compiler smoke test, scx kernel check, rechunk with chunkah, Secure Boot check of the kernel with Universal Blue's key, push), `promote`
   (on `main`: retag the signed `testing` digest when the input hashes are equal), `sign` (environment `signing`, cosign key
   `SIGNING_SECRET`, verifies every tag), `build_result` (required check `Build and push image`), `publish` (calls `publish-latest.yml`, moves
-  `latest` only after the signature was checked), `alert` (one issue `ci-failure-default` per streak of failures on `main`).
+  `latest` only after the signature was checked; `publish-latest.yml` takes only `digest` and `dry_run` (called) or `tag`, `reason`, `dry_run` (by hand), and `rollback-latest.yml` only `tag`, `reason`, `dry_run`: the `image` input and the dx/gx name table were removed 2026-12-20), `alert` (one issue `ci-failure-default` per streak of failures on `main`).
 - **Tags.** `testing` pushes publish immutable `testing-<sha>`/`testing-<date>-<sha>` first; the moving `testing` tags move only after the
   digest is signed and verified. `main` publishes dated tags, then `publish-latest.yml` moves `latest`. Scheduled builds add `daily-YYYYMMDD`
   (`prune-daily.yml` keeps 14; its plan is `50-bump/prune_plan.py`, ONE package, octarine-os, and a failed `latest` lookup stops the run). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
