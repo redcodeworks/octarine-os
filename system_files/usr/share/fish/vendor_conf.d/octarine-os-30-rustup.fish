@@ -1,5 +1,5 @@
 # octarineOS: load the rustup and cargo environment when rustup has been installed in the home directory (for
-# example from the dev-toolbox, which shares it); otherwise, when
+# example from a distrobox, which shares it); otherwise, when
 # ~/.cargo/bin exists, put it at the end of PATH. Nothing happens when neither exists.
 # Disable for yourself: create an empty file of the same name in ~/.config/fish/conf.d/.
 if test -r "$HOME/.cargo/env.fish"
