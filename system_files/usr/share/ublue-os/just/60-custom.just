@@ -938,7 +938,7 @@ flatpak-preinstall *args:
     for a in "$@"; do
         case "$a" in
             --dry-run) dry=1 ;;
-            help | --help | -h) echo 'ujust flatpak-preinstall [--dry-run]: install the Flatpak apps listed in /usr/share/flatpak/preinstall.d. Run it as yourself from a desktop terminal, not with sudo (it needs your session bus; polkit may ask to authorize). --dry-run only shows the plan. Safe to repeat.'; exit 0 ;;
+            help | --help | -h) echo 'ujust flatpak-preinstall [--dry-run]: install the Flatpak apps listed in /usr/share/flatpak/preinstall.d. Installs from Flathub only: if a Fedora remote is enabled it prints the one sudo command that disables it and stops (run it, then run this again). Run it as yourself from a desktop terminal, not with sudo (it needs your session bus; polkit may ask to authorize). --dry-run only shows the plan. Safe to repeat.'; exit 0 ;;
             *) echo "Unknown option: $a" >&2; echo "Usage: ujust flatpak-preinstall [--dry-run]" >&2; exit 2 ;;
         esac
     done
@@ -955,18 +955,43 @@ flatpak-preinstall *args:
         done <"$f"
     done
     [ "$count" -gt 0 ] || { echo "  (no list found in $dir)"; exit 1; }
-    [ "$dry" = 1 ] && { echo "Dry run: nothing was changed."; exit 0; }
+    # Flathub only: `flatpak preinstall` has no option to pick a remote and takes a ref from every ENABLED remote that carries it, so
+    # the Fedora remotes (enabled on a stock Fedora install) must be disabled first. Changing a system remote needs root: print the command.
+    rem=$("$flatpak_bin" remotes --system --columns=name,options 2>/dev/null)
+    remote_state() { printf '%s\n' "$rem" | awk -F'\t' -v n="$1" '$1 == n {print ($2 ~ /(^|,)disabled(,|$)/) ? "disabled" : "enabled"; f=1} END {if (!f) print "missing"}'; }
+    fixes=0
+    if [ "$(remote_state flathub)" != enabled ]; then
+        echo "Flathub is not an enabled system remote. Run this once, then run ujust flatpak-preinstall again:" >&2
+        if [ "$(remote_state flathub)" = missing ]; then
+            echo "  sudo flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" >&2
+            echo "  (undo: sudo flatpak remote-delete --system flathub)" >&2
+        else
+            echo "  sudo flatpak remote-modify --system --enable flathub" >&2
+            echo "  (undo: sudo flatpak remote-modify --system --disable flathub)" >&2
+        fi
+        fixes=1
+    fi
+    for r in fedora fedora-testing; do
+        if [ "$(remote_state "$r")" = enabled ]; then
+            echo "The system remote '$r' is enabled; Fedora's Flatpak builds lack H.264 video, so this image installs from Flathub only. Run this once, then run ujust flatpak-preinstall again:" >&2
+            echo "  sudo flatpak remote-modify --system --disable $r" >&2
+            echo "  (undo: sudo flatpak remote-modify --system --enable $r)" >&2
+            fixes=1
+        fi
+    done
+    [ "$fixes" = 0 ] && echo "Remotes: Flathub only (nothing to change)."
+    if [ "$dry" = 1 ]; then
+        [ "$fixes" = 0 ] || echo "Dry run: the remote changes above are needed before installing."
+        echo "Dry run: nothing was changed."
+        exit 0
+    fi
+    [ "$fixes" = 0 ] || exit 1
     if [ "$(id -u)" = 0 ]; then
         echo "Run this as your normal user from the desktop, not with sudo or as root (root has no session bus)." >&2
         exit 1
     fi
     if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
         echo "No desktop session bus found (DBUS_SESSION_BUS_ADDRESS is not set). Run this from a terminal inside your desktop session." >&2
-        exit 1
-    fi
-    if ! "$flatpak_bin" remotes --columns=name 2>/dev/null | grep -qx flathub; then
-        echo "The flathub remote is missing. Check with: flatpak remotes" >&2
-        echo "The image adds it at boot (flatpak-add-fedora-repos.service); add it by hand with: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" >&2
         exit 1
     fi
     if ! getent ahosts dl.flathub.org >/dev/null 2>&1; then

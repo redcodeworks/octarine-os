@@ -101,7 +101,7 @@ In a terminal, some status lines (errors, warnings, successes, things you must d
 
 | Recipe | What it does |
 |---|---|
-| `ujust flatpak-preinstall` | Installs the Flatpak apps the image lists |
+| `ujust flatpak-preinstall` | Installs the Flatpak apps the image lists, from Flathub only (it tells you the one `sudo` command if a Fedora remote must be turned off first) |
 | `ujust user-setup` | Checklist for a new user: groups, login shell (zsh is opt-in), Flatpak access, fonts, a fish terminal profile, GNOME search providers |
 | `ujust gaming-setup` | Checklist for gaming: Steam (Flatpak), ProtonUp-Qt, Lutris, gamescope, MangoHud, Proton-GE, extest, launchers and GameMode tuning |
 | `ujust niri-setup` | The niri session itself ships in the image; this writes the niri config, the portal file and the Noctalia polkit agent into your home directory |
