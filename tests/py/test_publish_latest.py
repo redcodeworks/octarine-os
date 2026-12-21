@@ -9,7 +9,6 @@ from conftest import git, make_repo, script
 
 OWNER = "redcodeworks"
 IMG = f"ghcr.io/{OWNER}/octarine-os"
-DX = f"ghcr.io/{OWNER}/octarine-os-dx"
 
 
 @pytest.fixture
@@ -86,7 +85,7 @@ def test_a_newer_signed_image_from_main_moves_latest(world, fakes):
         world, IMG, "latest-old", world["c1"], "2026-11-10T00:00:00Z", None, "latest"
     )
     new = image(world, IMG, "latest-new", world["c3"], "2026-11-13T00:00:00Z")
-    p = publish(world, fakes, IMAGE="default", DIGEST=new)
+    p = publish(world, fakes, DIGEST=new)
     assert p.returncode == 0, p.stderr
     assert world["reg"].tag(IMG, "latest") == new != old and moved(world)
 
@@ -96,7 +95,7 @@ def test_a_latest_that_already_has_the_digest_is_left_alone(world, fakes):
     cur = image(
         world, IMG, "latest-x", world["c3"], "2026-11-13T00:00:00Z", None, "latest"
     )
-    p = publish(world, fakes, IMAGE="default", DIGEST=cur)
+    p = publish(world, fakes, DIGEST=cur)
     assert p.returncode == 0 and not moved(world)
 
 
@@ -106,7 +105,7 @@ def test_an_older_candidate_is_held_not_failed(world, fakes):
         world, IMG, "latest-new", world["c3"], "2026-11-13T00:00:00Z", None, "latest"
     )
     old = image(world, IMG, "latest-old", world["c1"], "2026-11-10T00:00:00Z")
-    p = publish(world, fakes, IMAGE="default", DIGEST=old)
+    p = publish(world, fakes, DIGEST=old)
     assert (
         p.returncode == 0
         and world["reg"].tag(IMG, "latest") == cur
@@ -119,7 +118,7 @@ def test_a_rollback_may_put_an_older_verified_image_under_latest(world, fakes):
     """With ALLOW_BACKWARDS an older verified image may be put under latest."""
     image(world, IMG, "latest-new", world["c3"], "2026-11-13T00:00:00Z", None, "latest")
     old = image(world, IMG, "latest-old", world["c1"], "2026-11-10T00:00:00Z")
-    p = publish(world, fakes, IMAGE="default", DIGEST=old, ALLOW_BACKWARDS="true")
+    p = publish(world, fakes, DIGEST=old, ALLOW_BACKWARDS="true")
     assert p.returncode == 0 and world["reg"].tag(IMG, "latest") == old and moved(world)
 
 
@@ -129,7 +128,7 @@ def test_an_image_not_built_from_main_is_refused(world, fakes):
         world, IMG, "latest-cur", world["c1"], "2026-11-10T00:00:00Z", None, "latest"
     )
     bad = image(world, IMG, "latest-bad", world["side"], "2026-11-14T00:00:00Z")
-    p = publish(world, fakes, IMAGE="default", DIGEST=bad)
+    p = publish(world, fakes, DIGEST=bad)
     assert (
         p.returncode == 1
         and world["reg"].tag(IMG, "latest") == cur
@@ -143,7 +142,7 @@ def test_an_unsigned_image_is_refused(world, fakes):
         world, IMG, "latest-cur", world["c1"], "2026-11-10T00:00:00Z", None, "latest"
     )
     new = image(world, IMG, "latest-new", world["c3"], "2026-11-13T00:00:00Z")
-    p = publish(world, fakes, IMAGE="default", DIGEST=new, COSIGN_MODE="nosig")
+    p = publish(world, fakes, DIGEST=new, COSIGN_MODE="nosig")
     assert p.returncode == 1 and world["reg"].tag(IMG, "latest") == cur
 
 
@@ -153,7 +152,7 @@ def test_a_dry_run_moves_nothing(world, fakes):
         world, IMG, "latest-cur", world["c1"], "2026-11-10T00:00:00Z", None, "latest"
     )
     new = image(world, IMG, "latest-new", world["c3"], "2026-11-13T00:00:00Z")
-    p = publish(world, fakes, IMAGE="default", DIGEST=new, DRY_RUN="true")
+    p = publish(world, fakes, DIGEST=new, DRY_RUN="true")
     assert (
         p.returncode == 0
         and world["reg"].tag(IMG, "latest") == cur
@@ -165,33 +164,32 @@ def test_an_unreadable_latest_fails_the_run_instead_of_moving_unguarded(world, f
     """A latest that cannot be read fails the run instead of moving latest unguarded."""
     new = image(world, IMG, "latest-new", world["c3"], "2026-11-13T00:00:00Z")
     image(world, IMG, "latest-cur", world["c1"], "2026-11-10T00:00:00Z", None, "latest")
-    p = publish(
-        world, fakes, IMAGE="default", DIGEST=new, REG_READ_ERROR=f"{IMG}:latest"
-    )
+    p = publish(world, fakes, DIGEST=new, REG_READ_ERROR=f"{IMG}:latest")
     assert p.returncode == 1 and "read error" in p.stderr and not moved(world)
 
 
-def test_a_variant_moves_its_own_latest_when_its_base_is_a_signed_image_from_main(
-    world, fakes
-):
-    """A variant moves its own latest when its base is signed and built from main."""
-    base = image(world, IMG, "latest-base", world["c3"], "2026-11-13T00:00:00Z")
+def test_a_dated_tag_of_the_image_built_from_main_becomes_latest(world, fakes):
+    """A dispatch with a dated tag moves latest to that image when it is signed and built from main."""
     old = image(
-        world, DX, "latest-old", world["c1"], "2026-11-10T00:00:00Z", None, "latest"
+        world, IMG, "latest-old", world["c1"], "2026-11-10T00:00:00Z", None, "latest"
     )
     new = image(
-        world, DX, "latest-20261113-abc1234", world["c3"], "2026-11-13T01:00:00Z", base
+        world, IMG, "latest-20261113-abc1234", world["c3"], "2026-11-13T01:00:00Z"
     )
-    p = publish(world, fakes, IMAGE="dx", TAG="latest-20261113-abc1234")
+    p = publish(world, fakes, TAG="latest-20261113-abc1234")
     assert p.returncode == 0, p.stderr
-    assert (
-        world["reg"].tag(DX, "latest") == new != old
-        and world["reg"].tag(IMG, "latest") is None
-    )  # only dx moved
+    assert world["reg"].tag(IMG, "latest") == new != old
+
+
+def test_a_tag_built_from_a_commit_off_main_is_refused(world, fakes):
+    """An image whose revision is not on main is refused, nothing moves."""
+    image(world, IMG, "latest-20261113-bad1234", world["side"], "2026-11-13T01:00:00Z")
+    p = publish(world, fakes, TAG="latest-20261113-bad1234")
+    assert p.returncode == 1 and world["reg"].tag(IMG, "latest") is None
 
 
 @pytest.mark.parametrize("tag", ["testing-abc1234", "latest", "foo"])
 def test_a_tag_that_is_not_a_dated_tag_is_refused(world, fakes, tag):
     """A tag that is not a dated tag is refused."""
-    p = publish(world, fakes, IMAGE="dx", TAG=tag)
+    p = publish(world, fakes, TAG=tag)
     assert p.returncode == 1 and "not a dated tag" in p.stderr
