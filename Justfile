@@ -4,7 +4,7 @@ set dotenv-load
 export image_name := env_var("IMAGE_NAME")
 export repo_organization := env_var("REPO_ORGANIZATION")
 export image_desc := env_var("IMAGE_DESC")
-# The repository name (URLs in the labels); IMAGE_NAME may carry a variant suffix such as -nvidia in CI
+# The repository name (URLs in the labels)
 repo_name := env_var_or_default("REPO_NAME", image_name)
 export image_keywords := env_var("IMAGE_KEYWORDS")
 export image_logo_url := env_var("IMAGE_LOGO_URL")

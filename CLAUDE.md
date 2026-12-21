@@ -168,7 +168,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   test, compiler smoke test, scx kernel check, rechunk with chunkah, Secure Boot check of the kernel with Universal Blue's key, push), `promote`
   (on `main`: retag the signed `testing` digest when the input hashes are equal), `sign` (environment `signing`, cosign key
   `SIGNING_SECRET`, verifies every tag), `build_result` (required check `Build and push image`), `publish` (calls `publish-latest.yml`, moves
-  `latest` only after the signature was checked), `alert` (one issue `ci-failure-default` per streak of failures on `main`).
+  `latest` only after the signature was checked; `publish-latest.yml` takes only `digest` and `dry_run` (called) or `tag`, `reason`, `dry_run` (by hand), and `rollback-latest.yml` only `tag`, `reason`, `dry_run`: the `image` input and the dx/gx name table were removed 2026-12-20), `alert` (one issue `ci-failure-default` per streak of failures on `main`).
 - **Tags.** `testing` pushes publish immutable `testing-<sha>`/`testing-<date>-<sha>` first; the moving `testing` tags move only after the
   digest is signed and verified. `main` publishes dated tags, then `publish-latest.yml` moves `latest`. Scheduled builds add `daily-YYYYMMDD`
   (`prune-daily.yml` keeps 14; its plan is `50-bump/prune_plan.py`, ONE package, octarine-os, and a failed `latest` lookup stops the run). Concurrency: a newer push to `testing` cancels the older run; `main` runs queue and never cancel.
@@ -256,7 +256,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   overwriting. Tests: every recipe gets a stub-based test; fake a terminal with `OCTARINE_MENU_FORCE_TTY=1`; never write the real home.
 - **Recipe list** (details in the README table and `--help`): `user-setup`, `flatpak-preinstall`, `gaming-setup`, `niri-setup`, `gnome-candy`
   (runs recipes of candy-for-gnome `main` as the user; a new revision is shown and approved once), `toolbox` (distrobox definitions under
-  `usr/share/ublue-os/distrobox/*.ini|.conf`: `dev-toolbox`, `gaming`, `rocm`), `switch-image` (channels `latest` and `testing` of the one
+  `usr/share/ublue-os/distrobox/*.ini|.conf`: `gaming`, `rocm`; the `dev-toolbox` definition was removed 2026-12-20, the owner's dev box is a `fedora` distrobox he made by hand), `switch-image` (channels `latest` and `testing` of the one
   image, `--list`, enforced signature policy, warns about a pending kernel-argument change), `luks-tpm-unlock`, `sensors-setup`,
   `hardware-setup` (checklist of steps, each hidden without its hardware: sensors, AMD GPU/LACT/kargs/CPU gaming, rocm and its export,
   secure-boot, tpm-luks, fido-key, iommu, wake-on-lan), `scheduler`, `wake-on-lan`, `device-access`, `windows-dualboot`, `virthost-setup`, `toggle-updates`,
@@ -286,6 +286,14 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   `cockpit-ws.container` from ucore, `quay.io/cockpit/ws:latest`, `AutoUpdate=registry`), started by `cockpit.service`, off by default; the host
   modules are RPMs. **Flatpak:** preinstall lists under `usr/share/flatpak/preinstall.d` (Bazaar is the software center), installed by
   `ujust flatpak-preinstall` from a desktop session.
+  **Flathub only** (2026-12-20): Fedora's Flatpak runtime has no H.264 decoder (its openh264 is a placeholder), so Fedora-built Firefox could not play
+  Twitch. `flatpak preinstall` has no remote option (the `.preinstall` format has only Install, Branch, IsRuntime, CollectionID) and, per upstream
+  `flatpak_transaction_add_sync_preinstalled` (read on GitHub main, not checked against the shipped 1.18.6 source), it skips DISABLED remotes and
+  adds a ref from every enabled remote that carries it. A stock Silverblue install has `fedora` enabled (the ublue `flatpak-add-fedora-repos.service`
+  adds it disabled, but only on a first boot without its stamp file, and does not change a remote that already exists). So the recipe
+  checks the SYSTEM remotes first: Flathub missing or disabled, or `fedora`/`fedora-testing` enabled, prints the exact `sudo flatpak remote-...`
+  command and its undo and exits 1 (never changes a remote itself, never retries sudo); `--dry-run` reports the same and exits 0. A second run on
+  correct remotes says 'Flathub only (nothing to change)'. Test: `tests/recipes/flatpak-preinstall.sh`. No smoke check: remotes are runtime state.
 - **System-wide GNOME defaults:** `etc/dconf/db/distro.d/90-octarine-os` (compiled by `dconf update` in `build.sh`; the user's own settings win),
   `zz-octarine-login-screen.gschema.override`, fish vendor snippets (`usr/share/fish/vendor_conf.d`), GameMode ini, a Proton environment
   snippet that sets FSR4 only on AMD GPUs, `fastfetch` config, the motd (`/usr/libexec/octarine-os/motd`, one script, one switch
