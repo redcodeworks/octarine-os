@@ -286,6 +286,14 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   `cockpit-ws.container` from ucore, `quay.io/cockpit/ws:latest`, `AutoUpdate=registry`), started by `cockpit.service`, off by default; the host
   modules are RPMs. **Flatpak:** preinstall lists under `usr/share/flatpak/preinstall.d` (Bazaar is the software center), installed by
   `ujust flatpak-preinstall` from a desktop session.
+  **Flathub only** (2026-12-20): Fedora's Flatpak runtime has no H.264 decoder (its openh264 is a placeholder), so Fedora-built Firefox could not play
+  Twitch. `flatpak preinstall` has no remote option (the `.preinstall` format has only Install, Branch, IsRuntime, CollectionID) and, per upstream
+  `flatpak_transaction_add_sync_preinstalled` (read on GitHub main, not checked against the shipped 1.18.6 source), it skips DISABLED remotes and
+  adds a ref from every enabled remote that carries it. A stock Silverblue install has `fedora` enabled (the ublue `flatpak-add-fedora-repos.service`
+  adds it disabled, but only on a first boot without its stamp file, and does not change a remote that already exists). So the recipe
+  checks the SYSTEM remotes first: Flathub missing or disabled, or `fedora`/`fedora-testing` enabled, prints the exact `sudo flatpak remote-...`
+  command and its undo and exits 1 (never changes a remote itself, never retries sudo); `--dry-run` reports the same and exits 0. A second run on
+  correct remotes says 'Flathub only (nothing to change)'. Test: `tests/recipes/flatpak-preinstall.sh`. No smoke check: remotes are runtime state.
 - **System-wide GNOME defaults:** `etc/dconf/db/distro.d/90-octarine-os` (compiled by `dconf update` in `build.sh`; the user's own settings win),
   `zz-octarine-login-screen.gschema.override`, fish vendor snippets (`usr/share/fish/vendor_conf.d`), GameMode ini, a Proton environment
   snippet that sets FSR4 only on AMD GPUs, `fastfetch` config, the motd (`/usr/libexec/octarine-os/motd`, one script, one switch

@@ -30,7 +30,7 @@ beyond that (pins you set by hand are managed the same way), so the set builds u
 After the first boot, in a terminal on the desktop. Each recipe explains itself with `--help`, and the checklists let you
 skip any step:
 
-- `ujust flatpak-preinstall`: installs the Flatpak apps the image lists.
+- `ujust flatpak-preinstall`: installs the Flatpak apps the image lists, from Flathub only (it prints the `sudo` command that disables a Fedora remote and stops until you have run it).
 - `ujust user-setup`: checklist for a new user (groups, login shell, Flatpak access, fonts, terminal profile).
 - `ujust niri-setup`: sets up the niri session in your home directory.
 - `ujust hardware-setup`: vendor and hardware steps; steps for hardware your machine lacks are hidden.
