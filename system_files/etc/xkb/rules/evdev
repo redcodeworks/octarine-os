@@ -1,0 +1,5 @@
+// Adds the option custom:f13_f24 to the stock evdev rules; its symbols are in /etc/xkb/symbols/custom (why and how to undo are there).
+! include %S/evdev
+
+! option = symbols
+  custom:f13_f24 = +custom(f13_f24)

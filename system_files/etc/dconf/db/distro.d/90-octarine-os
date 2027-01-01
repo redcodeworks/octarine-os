@@ -25,3 +25,7 @@ lock-delay=uint32 0
 # extensions ship with the image: tray icons for apps that still use them, and the phone integration whose firewall
 # service the image already opens. A uuid that is not installed is ignored by GNOME Shell.
 enabled-extensions=['appindicatorsupport@rgcjonas.gmail.com', 'gsconnect@andyholmes.github.io']
+
+[org/gnome/desktop/input-sources]
+# F13..F24 stay plain function keys (see /etc/xkb/symbols/custom). A user-set xkb-options wins and replaces this list.
+xkb-options=['custom:f13_f24']
