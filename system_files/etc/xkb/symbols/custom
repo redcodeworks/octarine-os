@@ -1,0 +1,25 @@
+// System XKB override: make the keys at F13..F24 plain function keys.
+//
+// Why: xkeyboard-config (symbols/inet, the "evdev" model GNOME uses) maps KEY_F13..KEY_F22 to multimedia keysyms
+// (F13 -> XF86Tools, F14..F18 -> XF86Launch5..9, F20 -> XF86AudioMicMute, ...). A mouse that sends F13..F24
+// therefore triggers GNOME media-key handling instead of behaving as F13..F24.
+//
+// libxkbcommon searches /etc/xkb before /usr/share/X11/xkb. Enabled by the keyboard option "custom:f13_f24"
+// (see /etc/xkb/rules/evdev), which the image sets as the dconf default in /etc/dconf/db/distro.d/90-octarine-os.
+// Undo for yourself: dconf write /org/gnome/desktop/input-sources/xkb-options "@as []"
+// Undo for everyone: delete this file, /etc/xkb/rules/evdev and the xkb-options line in the keyfile, and rebuild.
+partial function_keys
+xkb_symbols "f13_f24" {
+    key <FK13> { type[Group1] = "ONE_LEVEL", [ F13 ] };
+    key <FK14> { type[Group1] = "ONE_LEVEL", [ F14 ] };
+    key <FK15> { type[Group1] = "ONE_LEVEL", [ F15 ] };
+    key <FK16> { type[Group1] = "ONE_LEVEL", [ F16 ] };
+    key <FK17> { type[Group1] = "ONE_LEVEL", [ F17 ] };
+    key <FK18> { type[Group1] = "ONE_LEVEL", [ F18 ] };
+    key <FK19> { type[Group1] = "ONE_LEVEL", [ F19 ] };
+    key <FK20> { type[Group1] = "ONE_LEVEL", [ F20 ] };
+    key <FK21> { type[Group1] = "ONE_LEVEL", [ F21 ] };
+    key <FK22> { type[Group1] = "ONE_LEVEL", [ F22 ] };
+    key <FK23> { type[Group1] = "ONE_LEVEL", [ F23 ] };
+    key <FK24> { type[Group1] = "ONE_LEVEL", [ F24 ] };
+};

@@ -294,6 +294,7 @@ nothing is enabled (preset says disable). Components (scx, extest, ghostty): a K
   checks the SYSTEM remotes first: Flathub missing or disabled, or `fedora`/`fedora-testing` enabled, prints the exact `sudo flatpak remote-...`
   command and its undo and exits 1 (never changes a remote itself, never retries sudo); `--dry-run` reports the same and exits 0. A second run on
   correct remotes says 'Flathub only (nothing to change)'. Test: `tests/recipes/flatpak-preinstall.sh`. No smoke check: remotes are runtime state.
+- **F13..F24 stay plain function keys** (2026-12-31): xkeyboard-config's evdev `symbols/inet` maps them to XF86 multimedia keysyms, so the mouse's F13..F20 hit GNOME media keys. `etc/xkb/symbols/custom` + `etc/xkb/rules/evdev` (libxkbcommon searches `/etc/xkb` first) define the option `custom:f13_f24`, and `90-octarine-os` sets it as the `xkb-options` default. Test: `tests/image/xkb-f13-f24.sh`.
 - **System-wide GNOME defaults:** `etc/dconf/db/distro.d/90-octarine-os` (compiled by `dconf update` in `build.sh`; the user's own settings win),
   `zz-octarine-login-screen.gschema.override`, fish vendor snippets (`usr/share/fish/vendor_conf.d`), GameMode ini, a Proton environment
   snippet that sets FSR4 only on AMD GPUs, `fastfetch` config, the motd (`/usr/libexec/octarine-os/motd`, one script, one switch
